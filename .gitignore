@@ -1,0 +1,15 @@
+# Codersforge state is private and never committed
+.codersforge/
+
+.index.sqlite
+__pycache__/
+.venv/
+.DS_Store
+node_modules/
+dist/
+build/
+*.egg-info/
+.coverage
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/

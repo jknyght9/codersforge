@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# Updates wait 7 days after release (the freshness cooldown in DESIGN §10C).
+# fixtures/sample-app is intentionally vulnerable and is not covered here.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

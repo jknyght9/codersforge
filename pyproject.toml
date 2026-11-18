@@ -1,0 +1,84 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "codersforge"
+dynamic = ["version"]
+description = "A gated, multi-agent product team for Claude Code"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.11"
+authors = [{ name = "Jacob Stauffer" }]
+keywords = ["claude-code", "agents", "plugin", "software-development"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pip-audit>=2.7",
+    "bandit>=1.7",
+]
+
+[project.scripts]
+codersforge = "codersforge.cli:main"
+
+[project.urls]
+Repository = "https://github.com/jknyght9/codersforge"
+Issues = "https://github.com/jknyght9/codersforge/issues"
+Changelog = "https://github.com/jknyght9/codersforge/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/codersforge/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/codersforge"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "N", "PL"]
+ignore = ["PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "PLR0913"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+python_version = "3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=codersforge --cov-branch --cov-report=term-missing --cov-fail-under=90"
+
+[tool.coverage.run]
+source = ["codersforge"]
+branch = true
+omit = ["*/codersforge/__main__.py"]  # exercised through a subprocess in tests
+
+[tool.bandit]
+exclude_dirs = ["tests"]
