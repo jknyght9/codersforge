@@ -12,14 +12,16 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
-from typing import NoReturn
+from typing import Any, NoReturn
 
 from codersforge import __version__
 from codersforge._core.config import init_project, load_config
 from codersforge._core.errors import ExitCode, ForgeError
 from codersforge._core.events import EventStore
+from codersforge._core.identity import Identity, resolve, run_hook
 from codersforge._core.output import Output
 from codersforge._core.paths import find_root
 from codersforge.domain import DOMAIN
@@ -221,7 +223,15 @@ GROUPS: tuple[tuple[str, str, tuple[tuple[str, str, Builder, str], ...]], ...] =
         "record lessons",
         (("add", "add a lesson", _build_lesson_add, "FEAT-0007"),),
     ),
+    (
+        "hook",
+        "Claude Code hook entry points (read hook input on stdin)",
+        (("identity", "PreToolUse: pin the caller's role", _no_args, "FEAT-0003"),),
+    ),
 )
+
+#: Commands that run without a pinned identity (CONTRACT §9): they write no events.
+NO_IDENTITY = frozenset({"init", "verify", "show", "list", "gate list", "hook identity"})
 
 
 def command_names() -> list[str]:
@@ -283,7 +293,45 @@ def _root_arg(args: argparse.Namespace) -> Path | None:
     return Path(root) if root else None
 
 
-def _cmd_init(args: argparse.Namespace, out: Output) -> None:
+@dataclass(frozen=True)
+class Context:
+    """What a command handler gets: its arguments, output, and pinned identity."""
+
+    args: argparse.Namespace
+    out: Output
+    identity: Identity | None = None
+
+    def emit(
+        self,
+        store: EventStore,
+        event_type: str,
+        data: Mapping[str, Any] | None = None,
+        *,
+        item: str | None = None,
+        title: str | None = None,
+    ) -> dict[str, Any]:
+        """Append an event as the pinned identity. There is no way to name another actor."""
+        if self.identity is None:
+            raise ForgeError(ExitCode.INTERNAL, "no_identity", f"{self.args.command_name} wrote")
+        return store.append(
+            event_type,
+            actor=self.identity.role,
+            session=self.identity.session,
+            data=data,
+            item=item,
+            title=title,
+        )
+
+
+def needs_identity(args: argparse.Namespace) -> bool:
+    """Whether a parsed command must run under a pinned role."""
+    if args.command_name == "ledger":
+        return not args.check
+    return args.command_name not in NO_IDENTITY
+
+
+def _cmd_init(ctx: Context) -> None:
+    args, out = ctx.args, ctx.out
     root = _root_arg(args) or Path.cwd()
     layout = init_project(root, DOMAIN, args.project)
     out.result(
@@ -293,7 +341,8 @@ def _cmd_init(args: argparse.Namespace, out: Output) -> None:
     )
 
 
-def _cmd_verify(args: argparse.Namespace, out: Output) -> None:
+def _cmd_verify(ctx: Context) -> None:
+    args, out = ctx.args, ctx.out
     layout = find_root(DOMAIN, explicit=_root_arg(args))
     load_config(layout, DOMAIN)
     result = EventStore(layout, DOMAIN).verify()
@@ -310,14 +359,23 @@ def _cmd_verify(args: argparse.Namespace, out: Output) -> None:
     )
 
 
-HANDLERS: dict[str, Callable[[argparse.Namespace, Output], None]] = {
+def _cmd_hook_identity(_: Context) -> None:
+    # Hook output is Claude Code's format, not ours: print it as-is, or nothing.
+    response = run_hook(DOMAIN, sys.stdin.read())
+    if response:
+        sys.stdout.write(response + "\n")
+
+
+HANDLERS: dict[str, Callable[[Context], None]] = {
     "init": _cmd_init,
     "verify": _cmd_verify,
+    "hook identity": _cmd_hook_identity,
 }
 
 
 def _run(args: argparse.Namespace, out: Output) -> None:
-    """Dispatch a parsed command."""
+    """Dispatch a parsed command: pin identity first, so a refusal comes before anything."""
+    identity = resolve(DOMAIN) if needs_identity(args) else None
     handler = HANDLERS.get(args.command_name)
     if handler is None:
         raise ForgeError(
@@ -325,7 +383,7 @@ def _run(args: argparse.Namespace, out: Output) -> None:
             "not_implemented",
             f"'{args.command_name}' is not implemented yet; it arrives with {args.feature}",
         )
-    handler(args, out)
+    handler(Context(args, out, identity))
 
 
 def main(argv: Sequence[str] | None = None) -> int:

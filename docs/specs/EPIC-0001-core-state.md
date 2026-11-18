@@ -135,6 +135,8 @@ Each is expanded into a full spec when the feature starts.
 ### FEAT-0003 — Role identity
 - Given no `CODERSFORGE_ROLE`, when a writing command runs, then it exits 2 with reason `missing_identity`.
 - Given `CODERSFORGE_ROLE=developer` and an argument naming another actor, then the event's `actor` is `developer`.
+- Given a subagent whose `agent_type` is not a role, when it runs a `codersforge` command through Bash, then the command runs with no role.
+- Given a Bash call that sets `CODERSFORGE_ROLE`, then the `identity` hook denies it.
 
 ### FEAT-0004 — Items and IDs
 - Given an empty log, when three features are created, then they are FEAT-0001, FEAT-0002, FEAT-0003.

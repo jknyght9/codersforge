@@ -16,6 +16,13 @@ All notable changes to this project are documented here. The format follows
 - Append-only event log with locking, fsync, envelope validation and a SHA-256
   hash chain; `codersforge verify` reports the first broken line
   (FEAT-0002 — Event store).
+- Pinned role identity (FEAT-0003 — Role identity): commands that write events
+  refuse without `CODERSFORGE_ROLE` (exit 2, `missing_identity`) or with a name
+  that is not a role (`unknown_role`); events always carry the pinned role as
+  `actor`.
+- `codersforge hook identity`, the PreToolUse hook that pins a role from Claude
+  Code's `agent_type`, runs plain `codersforge` calls under that role, and denies
+  attempts to set the role.
 - Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
   manifest and a test that fails if the vendored files are edited in place.
 

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import subprocess
 import sys
@@ -13,6 +14,7 @@ import pytest
 from codersforge import __version__, cli
 from codersforge._core.errors import ExitCode, ForgeError
 from codersforge._core.events import EventStore
+from codersforge._core.identity import resolve
 from codersforge._core.output import Output
 from codersforge._core.paths import Layout
 from codersforge.domain import DOMAIN
@@ -40,6 +42,7 @@ V1_COMMANDS = [
     "verify",
     "backup",
     "restore",
+    "hook identity",
 ]
 
 # Minimal valid arguments for every command, so parsing succeeds.
@@ -66,6 +69,7 @@ VALID_ARGS: dict[str, list[str]] = {
     "verify": ["verify"],
     "backup": ["backup"],
     "restore": ["restore", "backup.age"],
+    "hook identity": ["hook", "identity"],
 }
 
 
@@ -134,13 +138,14 @@ def test_invalid_arguments_exit_1(argv: list[str], capsys: pytest.CaptureFixture
     assert code == 1
 
 
-IMPLEMENTED = {"init", "verify"}
+IMPLEMENTED = {"init", "verify", "hook identity"}
 
 
 @pytest.mark.parametrize("command", [c for c in V1_COMMANDS if c not in IMPLEMENTED])
 def test_unimplemented_commands_name_their_feature(
-    command: str, capsys: pytest.CaptureFixture[str]
+    command: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    monkeypatch.setenv("CODERSFORGE_ROLE", "operator")
     code, out, _ = run(["--json", *VALID_ARGS[command]], capsys)
     assert code == 10
     assert int(ExitCode.INTERNAL) == 10
@@ -251,6 +256,113 @@ def test_verify_rejects_a_bad_config(tmp_path: Path, capsys: pytest.CaptureFixtu
     code, out, _ = run(["--json", "verify", "--root", str(tmp_path)], capsys)
     assert code == 5
     assert "covrage_min_changed_lines" in json.loads(out)["error"]["detail"]
+
+
+# `ledger` is covered by the read-only test: only `ledger --check` is exempt.
+WRITING = [c for c in V1_COMMANDS if c not in cli.NO_IDENTITY and c != "ledger"]
+
+
+@pytest.fixture
+def no_role(monkeypatch: pytest.MonkeyPatch) -> None:
+    for suffix in ("ROLE", "SESSION", "ITEM"):
+        monkeypatch.delenv(f"CODERSFORGE_{suffix}", raising=False)
+
+
+@pytest.mark.usefixtures("no_role")
+@pytest.mark.parametrize("command", WRITING)
+def test_writing_commands_refuse_without_identity(
+    command: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, out, _ = run(["--json", *VALID_ARGS[command]], capsys)
+    assert code == 2
+    assert json.loads(out)["error"]["reason"] == "missing_identity"
+
+
+@pytest.mark.usefixtures("no_role")
+def test_read_only_commands_need_no_identity(capsys: pytest.CaptureFixture[str]) -> None:
+    for argv in (["show", "FEAT-0001"], ["list"], ["gate", "list"], ["ledger", "--check"]):
+        code, out, _ = run(["--json", *argv], capsys)
+        assert code == 10, argv
+        assert json.loads(out)["error"]["reason"] == "not_implemented"
+    code, out, _ = run(["--json", "ledger"], capsys)
+    assert json.loads(out)["error"]["reason"] == "missing_identity"
+
+
+def test_an_unknown_role_is_refused(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CODERSFORGE_ROLE", "ceo")
+    code, out, _ = run(["--json", "new", "feature", "x"], capsys)
+    assert code == 2
+    assert json.loads(out)["error"]["reason"] == "unknown_role"
+
+
+def test_events_are_written_as_the_pinned_role(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(["init", "--root", str(tmp_path)], capsys)
+    monkeypatch.setenv("CODERSFORGE_ROLE", "developer")
+    monkeypatch.setenv("CODERSFORGE_SESSION", "s-123")
+    args = cli.build_parser().parse_args(["lesson", "add", "x"])
+    assert cli.needs_identity(args)
+    ctx = cli.Context(args, Output(prog="codersforge"), resolve(DOMAIN))
+    store = EventStore(Layout.at(tmp_path, DOMAIN), DOMAIN)
+    event = ctx.emit(store, "lesson", {"actor": "operator", "summary": "x"})
+    assert (event["actor"], event["session"]) == ("developer", "s-123")
+    assert next(iter(store.events()))["actor"] == "developer"
+
+
+def test_emit_without_identity_is_an_internal_error(tmp_path: Path) -> None:
+    args = cli.build_parser().parse_args(["verify"])
+    ctx = cli.Context(args, Output(prog="codersforge"))
+    with pytest.raises(ForgeError) as err:
+        ctx.emit(EventStore(Layout.at(tmp_path, DOMAIN), DOMAIN), "lesson")
+    assert err.value.code == ExitCode.INTERNAL
+
+
+@pytest.mark.parametrize(
+    ("agent_type", "expected"),
+    [("developer", "CODERSFORGE_ROLE=developer"), ("codersforge:verifier", "ROLE=verifier")],
+)
+def test_hook_identity_pins_a_codersforge_call(
+    agent_type: str,
+    expected: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    hook_input = {
+        "session_id": "abc-123",
+        "tool_name": "Bash",
+        "agent_type": agent_type,
+        "tool_input": {"command": "codersforge list --open"},
+    }
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(hook_input)))
+    code, out, err = run(["hook", "identity"], capsys)
+    assert (code, err) == (0, "")
+    specific = json.loads(out)["hookSpecificOutput"]
+    assert specific["permissionDecision"] == "allow"
+    assert expected in specific["updatedInput"]["command"]
+    assert specific["updatedInput"]["command"].endswith(" codersforge list --open")
+
+
+def test_hook_identity_is_silent_for_other_tools(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("sys.stdin", io.StringIO('{"tool_name": "Read", "tool_input": {}}'))
+    assert run(["hook", "identity"], capsys) == (0, "", "")
+
+
+def test_hook_identity_denies_a_role_override(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hook_input = {
+        "session_id": "abc",
+        "tool_name": "Bash",
+        "tool_input": {"command": "CODERSFORGE_ROLE=operator codersforge gate rule X accept"},
+    }
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(hook_input)))
+    _, out, _ = run(["hook", "identity"], capsys)
+    assert json.loads(out)["hookSpecificOutput"]["permissionDecision"] == "deny"
 
 
 def test_error_envelope_shape() -> None:

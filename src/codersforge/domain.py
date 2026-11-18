@@ -8,6 +8,19 @@ from types import MappingProxyType
 from codersforge._core.domain import Domain
 from codersforge._core.schema import Field
 
+#: Team roles (CONTRACT §9). The core adds ``orchestrator`` and ``operator``.
+ROLES = (
+    "product-analyst",
+    "architect",
+    "test-engineer",
+    "developer",
+    "verifier",
+    "data-analyst",
+    "tech-writer",
+    "presenter",
+    "security-auditor",
+)
+
 _MCP_SERVER = Field(
     "section",
     children={
@@ -77,6 +90,7 @@ DOMAIN = Domain(
     state_dir=".codersforge",
     env_prefix="CODERSFORGE",
     event_types=("commit", "pr"),
+    roles=ROLES,
     config_schema=CONFIG_SCHEMA,
     default_config=DEFAULT_CONFIG,
 )

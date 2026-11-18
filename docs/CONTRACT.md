@@ -441,21 +441,42 @@ Enforced by `codersforge`. The default matrix (`config.yaml` → `messaging.pair
 - Role names: `orchestrator`, `product-analyst`, `architect`, `test-engineer`,
   `developer`, `verifier`, `data-analyst`, `tech-writer`, `presenter`,
   `security-auditor`, `operator`.
-- The source of identity is Claude Code's hook input: inside a subagent,
-  `agent_type` is the role name (agent definitions use these names); in the main
-  session it is absent and the identity is `orchestrator`.
-- The `identity` hook (PreToolUse) MUST:
-  - run `codersforge` commands with `CODERSFORGE_ROLE` set to the pinned identity;
-  - deny any tool call that sets or overrides `CODERSFORGE_ROLE`;
+- The source of identity is Claude Code's hook input (`agent_type`):
+  - absent (the main session) → `orchestrator`;
+  - a role name, bare (`developer`) or under the plugin (`codersforge:developer`) →
+    that role;
+  - anything else (`Explore`, `general-purpose`, another plugin's agents) → no
+    role: the agent may run read-only commands but not write;
+  - `operator` is never taken from an agent definition.
+- The `identity` hook (PreToolUse, `codersforge hook identity`) MUST:
+  - run a Bash call that is only a `codersforge` command (also `python -m codersforge`
+    or a path ending in `codersforge`) as
+    `env -u CODERSFORGE_ROLE -u CODERSFORGE_SESSION CODERSFORGE_ROLE=<role> CODERSFORGE_SESSION=<session> <command>`,
+    rebuilt from the parsed words, and allow it;
+  - deny a `codersforge` command inside a pipeline, chain, redirect, subshell,
+    variable or command expansion, or multi-line command, saying how to run it;
+  - deny any Bash call that mentions `CODERSFORGE_ROLE` or `CODERSFORGE_SESSION`;
+  - give no decision on other calls, so normal permissions apply;
+  - deny when it cannot read its input;
   - add a `_codersforge_identity` field to `codersforge` MCP tool calls, signed with
     HMAC-SHA256 using a per-session secret shared only between the hook and the
-    MCP server.
-- `codersforge` reads identity only from `CODERSFORGE_ROLE`; the MCP server only from a
-  valid signed identity field. Arguments that name an actor are ignored.
-- `operator` is set only by the TUI and the console session.
+    MCP server (with the MCP server, EPIC-0002).
+- `codersforge` reads identity only from `CODERSFORGE_ROLE` (and the session from
+  `CODERSFORGE_SESSION`, default `console`); the MCP server only from a valid signed
+  identity field. Commands have no option that names an actor, and event data
+  cannot change the envelope's `actor`. On write, `actor` MUST be a role in this
+  section.
+- `operator` is set only by the TUI and the console session (in a terminal:
+  `CODERSFORGE_ROLE=operator`).
 - `CODERSFORGE_ITEM` MAY be set to the item the role is working on.
-- A call with no identity is refused, except read-only commands (`codersforge show`,
-  `codersforge list`, `codersforge ledger --check`).
+- A call with no identity is refused (exit 2, `missing_identity`; an unknown role
+  is `unknown_role`), except commands that write no events: `codersforge init`,
+  `codersforge verify`, `codersforge show`, `codersforge list`, `codersforge gate list`,
+  `codersforge ledger --check` and `codersforge hook identity`.
+- Limit: the hook sees command text, not the processes it starts. A script that
+  calls `codersforge` indirectly inherits the session's environment. The signed MCP
+  identity is the authoritative channel, and lane rules MUST deny roles writes to
+  agent definitions (`.claude/agents/`, the plugin's `agents/`).
 
 ### 9.1 Walls
 
@@ -509,6 +530,7 @@ operator. It is not stable.
 | `codersforge verify` | Validate `config.yaml` and check the event log's hash chain; exit 5 (`chain_broken`) at the first broken link |
 | `codersforge backup [--to PATH]` | Write an encrypted, timestamped archive of `.codersforge/` |
 | `codersforge restore <ARCHIVE>` | Restore an archive and verify the event log replays |
+| `codersforge hook identity` | PreToolUse hook entry point: hook input on stdin, Claude Code hook output (or nothing) on stdout (§9) |
 
 Later epics add commands (`codersforge packs`, `codersforge import`, `codersforge portfolio`, …); each is
 added to this table when it ships.
