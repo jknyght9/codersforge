@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The ``codersforge`` command line (CONTRACT §10).
 
-Every v1 command is registered here with its arguments. Commands whose
-feature has not landed yet exit with code 10 and name the feature that
-implements them, so the interface can be exercised before the internals exist.
+Every v1 command is registered here with its arguments. The shared core
+(``codersforge._core``, vendored from Pluginforge) supplies errors, output,
+config and the event log. Commands whose feature has not landed yet exit with
+code 10 and name the feature that implements them.
 """
 
 from __future__ import annotations
@@ -12,11 +13,16 @@ import argparse
 import os
 import sys
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import NoReturn
 
 from codersforge import __version__
-from codersforge.errors import CodersforgeError, ExitCode
-from codersforge.output import Output
+from codersforge._core.config import init_project, load_config
+from codersforge._core.errors import ExitCode, ForgeError
+from codersforge._core.events import EventStore
+from codersforge._core.output import Output
+from codersforge._core.paths import find_root
+from codersforge.domain import DOMAIN
 
 PROG = "codersforge"
 
@@ -52,7 +58,7 @@ class _Parser(argparse.ArgumentParser):
     """An argparse parser that raises instead of printing and exiting with 2."""
 
     def error(self, message: str) -> NoReturn:
-        raise CodersforgeError(ExitCode.USAGE, "usage", message)
+        raise ForgeError(ExitCode.USAGE, "usage", message)
 
 
 def _no_args(_: argparse.ArgumentParser) -> None:
@@ -61,6 +67,10 @@ def _no_args(_: argparse.ArgumentParser) -> None:
 
 def _id(p: argparse.ArgumentParser, name: str = "id", help_text: str = "item ID") -> None:
     p.add_argument(name, metavar=name.upper(), help=help_text)
+
+
+def _build_init(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--project", metavar="NAME", help="project name (default: the directory name)")
 
 
 def _build_new(p: argparse.ArgumentParser) -> None:
@@ -163,7 +173,7 @@ def _build_restore(p: argparse.ArgumentParser) -> None:
 
 # (name, help, builder, feature that implements it)
 COMMANDS: tuple[tuple[str, str, Builder, str], ...] = (
-    ("init", "create .codersforge/ for this repository", _no_args, "FEAT-0013"),
+    ("init", "create .codersforge/ for this repository", _build_init, "FEAT-0013"),
     ("new", "create an item", _build_new, "FEAT-0004"),
     ("move", "move an item to another state", _build_move, "FEAT-0005"),
     ("rename", "rename an item", _build_rename, "FEAT-0004"),
@@ -268,30 +278,73 @@ def _wants_json(argv: Sequence[str]) -> bool:
     return "--json" in argv
 
 
-def _run(args: argparse.Namespace) -> None:
-    """Dispatch a parsed command. No command is implemented yet in v0.0.1."""
-    raise CodersforgeError(
-        ExitCode.INTERNAL,
-        "not_implemented",
-        f"'{args.command_name}' is not implemented yet; it arrives with {args.feature}",
+def _root_arg(args: argparse.Namespace) -> Path | None:
+    root = getattr(args, "root", None)
+    return Path(root) if root else None
+
+
+def _cmd_init(args: argparse.Namespace, out: Output) -> None:
+    root = _root_arg(args) or Path.cwd()
+    layout = init_project(root, DOMAIN, args.project)
+    out.result(
+        {"ok": True, "root": str(layout.root), "state": str(layout.state)},
+        f"Initialized {DOMAIN.state_dir}/ in {layout.root}. It is private: "
+        f"{DOMAIN.state_dir}/ is in .gitignore and is never committed.",
     )
+
+
+def _cmd_verify(args: argparse.Namespace, out: Output) -> None:
+    layout = find_root(DOMAIN, explicit=_root_arg(args))
+    load_config(layout, DOMAIN)
+    result = EventStore(layout, DOMAIN).verify()
+    if not result.ok:
+        raise ForgeError(
+            ExitCode.DATA,
+            "chain_broken",
+            f"{layout.events} line {result.line}: {result.reason} "
+            f"({result.events} events before it are intact)",
+        )
+    out.result(
+        {"ok": True, "events": result.events},
+        f"Event log intact: {result.events} events, hash chain verified.",
+    )
+
+
+HANDLERS: dict[str, Callable[[argparse.Namespace, Output], None]] = {
+    "init": _cmd_init,
+    "verify": _cmd_verify,
+}
+
+
+def _run(args: argparse.Namespace, out: Output) -> None:
+    """Dispatch a parsed command."""
+    handler = HANDLERS.get(args.command_name)
+    if handler is None:
+        raise ForgeError(
+            ExitCode.INTERNAL,
+            "not_implemented",
+            f"'{args.command_name}' is not implemented yet; it arrives with {args.feature}",
+        )
+    handler(args, out)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point. Returns the process exit code."""
     arguments = list(sys.argv[1:] if argv is None else argv)
-    out = Output(json_mode=_wants_json(arguments))
+    out = Output(prog=PROG, json_mode=_wants_json(arguments))
     try:
         args = build_parser().parse_args(arguments)
-        out = Output(json_mode=getattr(args, "json", False), quiet=getattr(args, "quiet", False))
-        _run(args)
-    except CodersforgeError as err:
+        out = Output(
+            prog=PROG, json_mode=getattr(args, "json", False), quiet=getattr(args, "quiet", False)
+        )
+        _run(args, out)
+    except ForgeError as err:
         out.error(err)
         return int(err.code)
     except Exception as exc:  # last resort: never show a traceback by default
-        if os.environ.get("CODERSFORGE_DEBUG") == "1":
+        if os.environ.get(DOMAIN.env("DEBUG")) == "1":
             raise
         detail = f"{type(exc).__name__}: {exc}"
-        out.error(CodersforgeError(ExitCode.INTERNAL, "internal_error", detail))
+        out.error(ForgeError(ExitCode.INTERNAL, "internal_error", detail))
         return int(ExitCode.INTERNAL)
     return int(ExitCode.OK)

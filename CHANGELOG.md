@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `codersforge init [--project NAME]`: creates `.codersforge/` (mode 0700) with
+  a default `config.yaml` and an empty event log, and adds it to `.gitignore`
+  (FEAT-0013 — Config).
+- Strict `config.yaml` validation: an unknown or misspelled key is an error
+  that names the key path (FEAT-0013 — Config).
+- Append-only event log with locking, fsync, envelope validation and a SHA-256
+  hash chain; `codersforge verify` reports the first broken line
+  (FEAT-0002 — Event store).
+- Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
+  manifest and a test that fails if the vendored files are edited in place.
+
+### Changed
+
+- `pyyaml` is now a runtime dependency.
+
 ## [0.0.1] - 2026-11-18
 
 ### Added

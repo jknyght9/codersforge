@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Terse human output or a single JSON document, never both (CONTRACT §10.1)."""
+"""Terse human output or a single JSON document, never both (core contract)."""
 
 from __future__ import annotations
 
@@ -8,13 +8,14 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any, TextIO
 
-from codersforge.errors import CodersforgeError
+from .errors import ForgeError
 
 
 @dataclass
 class Output:
     """Where and how a command reports its result."""
 
+    prog: str = "pluginforge"
     json_mode: bool = False
     quiet: bool = False
     stdout: TextIO = field(default_factory=lambda: sys.stdout)
@@ -27,12 +28,12 @@ class Output:
         elif not self.quiet:
             print(human, file=self.stdout)
 
-    def error(self, err: CodersforgeError) -> None:
+    def error(self, err: ForgeError) -> None:
         """Report a failure. Errors are shown even with ``--quiet``."""
         if self.json_mode:
             self._write_json(self.stdout, err.envelope())
         else:
-            print(f"codersforge: {err.detail} [{err.reason}]", file=self.stderr)
+            print(f"{self.prog}: {err.detail} [{err.reason}]", file=self.stderr)
 
     @staticmethod
     def _write_json(stream: TextIO, document: dict[str, Any]) -> None:

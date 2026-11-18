@@ -487,7 +487,7 @@ operator. It is not stable.
 
 | Command | Effect |
 |---|---|
-| `codersforge init` | Create `.codersforge/` with a default `config.yaml` |
+| `codersforge init [--project NAME]` | Create `.codersforge/` with a default `config.yaml` and an empty `events.jsonl`, and add `/.codersforge/` to `.gitignore`. The project name defaults to the directory name. Refuses (exit 2, `already_initialized`) if `.codersforge/` exists |
 | `codersforge new <type> "<title>" [--epic ID] [--priority P] [--severity S] [--depends-on ID…]` | Allocate an ID, create the item, write `created` |
 | `codersforge move <ID> <STATE> [--note …]` | Validated transition (§6) |
 | `codersforge rename <ID> "<title>"` | Write `renamed` |
@@ -506,7 +506,7 @@ operator. It is not stable.
 | `codersforge reindex` | Rebuild `.index.sqlite` and front-matter `state` from events |
 | `codersforge archive <ID>` | Roll up a closed item (§6.4) |
 | `codersforge migrate` | Upgrade schema versions |
-| `codersforge verify` | Check the event log's hash chain; exit 5 at the first broken link |
+| `codersforge verify` | Validate `config.yaml` and check the event log's hash chain; exit 5 (`chain_broken`) at the first broken link |
 | `codersforge backup [--to PATH]` | Write an encrypted, timestamped archive of `.codersforge/` |
 | `codersforge restore <ARCHIVE>` | Restore an archive and verify the event log replays |
 

@@ -1,0 +1,17 @@
+{
+  "core": "pluginforge",
+  "version": "0.1.0",
+  "source_commit": "unknown",
+  "files": {
+    "__init__.py": "3193e9a398c90877a7a572be0835d3e6d0141d8534db1c6896c4702357650d9c",
+    "config.py": "6e167bf556faf68710d2f7140e00c0dd6d6b535ce9609421346cb9439d269afc",
+    "domain.py": "6c9c0d43443a04cd07c33d428a5d626e1c8fa251daa9081c93eab26062d768b7",
+    "errors.py": "756ef768fbbbc160915e7cb56989d78016c240d0d495e6c29ec62126a85b1b6e",
+    "events.py": "99c8b796258118242a710c32fbe4c10f91fdf74f6d20a42f2804f154c8de2090",
+    "output.py": "59322b0ba6ac6a0033b3b3b4bce76b070e4cdbe2a72e38408e3bf0be864482d9",
+    "paths.py": "87c45a38f21aeb43e42c26bd3169a4b80352783833ae5f6e396991692e570a87",
+    "py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schema.py": "1cfaa2cd5ac58650ae98c5b2c89763c38e4e814bb166329777ee2fad14952990",
+    "ulid.py": "451f84887657e805697ff3c8c8046fdfa7dcf5367f600468f7109c1ce1dfa8f6"
+  }
+}

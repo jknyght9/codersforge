@@ -11,8 +11,11 @@ from pathlib import Path
 import pytest
 
 from codersforge import __version__, cli
-from codersforge.errors import CodersforgeError, ExitCode
-from codersforge.output import Output
+from codersforge._core.errors import ExitCode, ForgeError
+from codersforge._core.events import EventStore
+from codersforge._core.output import Output
+from codersforge._core.paths import Layout
+from codersforge.domain import DOMAIN
 
 V1_COMMANDS = [
     "init",
@@ -131,7 +134,10 @@ def test_invalid_arguments_exit_1(argv: list[str], capsys: pytest.CaptureFixture
     assert code == 1
 
 
-@pytest.mark.parametrize("command", V1_COMMANDS)
+IMPLEMENTED = {"init", "verify"}
+
+
+@pytest.mark.parametrize("command", [c for c in V1_COMMANDS if c not in IMPLEMENTED])
 def test_unimplemented_commands_name_their_feature(
     command: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -145,7 +151,7 @@ def test_unimplemented_commands_name_their_feature(
 
 
 def test_json_output_is_exactly_one_document(capsys: pytest.CaptureFixture[str]) -> None:
-    _, out, _ = run(["--json", "verify"], capsys)
+    _, out, _ = run(["--json", "show", "FEAT-0001"], capsys)
     assert len(out.strip().splitlines()) == 1
 
 
@@ -153,12 +159,12 @@ def test_global_options_after_the_command(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     code, out, _ = run(["verify", "--json", "--root", str(tmp_path)], capsys)
-    assert code == 10
-    assert json.loads(out)["error"]["reason"] == "not_implemented"
+    assert code == 3
+    assert json.loads(out)["error"]["reason"] == "not_initialized"
 
 
 def test_quiet_still_shows_errors(capsys: pytest.CaptureFixture[str]) -> None:
-    code, out, err = run(["--quiet", "verify"], capsys)
+    code, out, err = run(["--quiet", "show", "FEAT-0001"], capsys)
     assert code == 10
     assert out == ""
     assert "not_implemented" in err
@@ -167,7 +173,7 @@ def test_quiet_still_shows_errors(capsys: pytest.CaptureFixture[str]) -> None:
 def test_unexpected_error_hides_traceback(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def boom(_: object) -> None:
+    def boom(*_: object) -> None:
         raise RuntimeError("kaboom")
 
     monkeypatch.delenv("CODERSFORGE_DEBUG", raising=False)
@@ -180,7 +186,7 @@ def test_unexpected_error_hides_traceback(
 
 
 def test_debug_mode_reraises(monkeypatch: pytest.MonkeyPatch) -> None:
-    def boom(_: object) -> None:
+    def boom(*_: object) -> None:
         raise RuntimeError("kaboom")
 
     monkeypatch.setenv("CODERSFORGE_DEBUG", "1")
@@ -189,8 +195,66 @@ def test_debug_mode_reraises(monkeypatch: pytest.MonkeyPatch) -> None:
         cli.main(["verify"])
 
 
+def test_init_then_verify(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, _ = run(["--json", "init", "--root", str(tmp_path), "--project", "demo"], capsys)
+    assert code == 0
+    doc = json.loads(out)
+    assert doc["ok"] is True
+    state = tmp_path / ".codersforge"
+    assert (state / "config.yaml").is_file()
+    assert "/.codersforge/" in (tmp_path / ".gitignore").read_text()
+    code, out, _ = run(["--json", "verify", "--root", str(tmp_path)], capsys)
+    assert code == 0
+    assert json.loads(out) == {"events": 0, "ok": True}
+
+
+def test_init_human_output_and_second_init(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    code, out, _ = run(["init"], capsys)
+    assert code == 0
+    assert "Initialized .codersforge/" in out
+    code, _, err = run(["init"], capsys)
+    assert code == 2
+    assert "already_initialized" in err
+
+
+def test_verify_finds_root_from_a_subdirectory_and_reports_breaks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(["init", "--root", str(tmp_path)], capsys)
+    store = EventStore(Layout.at(tmp_path, DOMAIN), DOMAIN)
+    for i in range(3):
+        store.append("commit", actor="developer", session="s1", data={"sha": f"{i}"})
+    sub = tmp_path / "src" / "deep"
+    sub.mkdir(parents=True)
+    monkeypatch.chdir(sub)
+    code, out, _ = run(["verify"], capsys)
+    assert code == 0
+    assert "3 events" in out
+    events = tmp_path / ".codersforge" / "events.jsonl"
+    lines = events.read_bytes().splitlines()
+    lines[0] = lines[0].replace(b'"sha":"0"', b'"sha":"9"')
+    events.write_bytes(b"\n".join(lines) + b"\n")
+    code, out, _ = run(["--json", "verify"], capsys)
+    assert code == 5
+    doc = json.loads(out)
+    assert doc["error"]["reason"] == "chain_broken"
+    assert "line 2" in doc["error"]["detail"]
+
+
+def test_verify_rejects_a_bad_config(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    run(["init", "--root", str(tmp_path)], capsys)
+    config = tmp_path / ".codersforge" / "config.yaml"
+    config.write_text(config.read_text() + "covrage_min_changed_lines: 70\n")
+    code, out, _ = run(["--json", "verify", "--root", str(tmp_path)], capsys)
+    assert code == 5
+    assert "covrage_min_changed_lines" in json.loads(out)["error"]["detail"]
+
+
 def test_error_envelope_shape() -> None:
-    err = CodersforgeError(ExitCode.REFUSED, "wall", "denied")
+    err = ForgeError(ExitCode.REFUSED, "wall", "denied")
     assert err.envelope() == {"error": {"code": 2, "reason": "wall", "detail": "denied"}}
 
 
@@ -208,7 +272,7 @@ def test_python_dash_m_entry_point() -> None:
 def test_successful_command_exits_0(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(cli, "_run", lambda _: None)
+    monkeypatch.setattr(cli, "_run", lambda *_: None)
     code, _, _ = run(["verify"], capsys)
     assert code == 0
 
