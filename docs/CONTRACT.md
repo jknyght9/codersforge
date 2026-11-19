@@ -107,7 +107,7 @@ Numbers beyond 9999 use as many digits as needed (`FEAT-10000`).
 |---|---|---|
 | Event ID | `evt_` + ULID | `evt_01JD3Q9X7Z8M4N2P5R6S7T8V9W` |
 | Message ID | `msg_` + ULID | `msg_01JD3QA0B1C2D3E4F5G6H7J8K9` |
-| Gate ID | `<ITEM-ID>:<GATE>:<n>` (n counts from 1 per item and gate) | `FEAT-0123:G2:1` |
+| Gate ID | `<ITEM-ID>:<KIND>:<n>`, or `<KIND>:<n>` for a project gate (n counts from 1 per item, or project, and kind) | `FEAT-0123:G2:1`, `CHARTER:2` |
 | Session ID | Claude Code session ID, or `tui`, `console`, `ci`, `import` | `tui` |
 
 ### 3.3 Branches
@@ -149,6 +149,19 @@ created: 2026-11-18      # UTC date
 | `severity` | for `bug` and `sec` | Scale in §7.3. |
 | `trust` | yes | Set at creation from the request's origin; never changed by an agent. `external` items require G1 under every autonomy level, and a RUN gate before any of their code executes. |
 | everything else | no | Defaults as shown. |
+
+Front-matter rules:
+
+- Keys appear in the order above. Unknown keys are an error (exit 5).
+- `codersforge` writes values as JSON scalars and lists (`title: "Cleanup UI panel"`),
+  which YAML reads; hand edits may use any YAML that parses to the same values.
+- Everything in the front-matter can be rebuilt from the event log; the body
+  below it belongs to the roles working on the item.
+- `codersforge new` writes the `created` event, then the file. `codersforge rename`
+  writes `renamed`, then rewrites the front-matter and keeps the body.
+- `trust` from `codersforge new` is `operator` when the writer is the operator or
+  the orchestrator, and `trusted` for any other role. Only an import creates
+  `external` items.
 
 ---
 
@@ -205,12 +218,12 @@ Every event has these fields:
 
 | `type` | Written by | `data` fields |
 |---|---|---|
-| `created` | codersforge | `kind`, `epic?`, `priority`, `severity?`, `depends_on[]`, `path` (primary file) |
+| `created` | codersforge | `kind`, `path` (primary file, relative to `.codersforge/`), and the item's initial front-matter fields that are not null: `epic?`, `priority`, `severity?`, `release?`, `depends_on[]`, `rules[]`, `tags[]`, `trust` |
 | `renamed` | codersforge | `from`, `to` |
 | `state` | codersforge | `from`, `to`, `note?`, `gate?` (gate ID that authorized it) |
 | `assigned` | codersforge | `role`, `task?` |
-| `gate_opened` | codersforge | `gate` (ID), `kind` (§7), `summary`, `options[]`, `desk_only` (bool) |
-| `gate_ruled` | codersforge | `gate`, `ruling` (`accept` \| `revise` \| `reject` \| `accept_risk`), `revise_target?` (`requirements` \| `implementation`), `note?`, `expires?` (RISK only), `channel` (`tui` \| `console` \| `claude-app` \| `slack` \| `ntfy` \| `forge`) |
+| `gate_opened` | codersforge | `gate` (ID), `kind` (§7), `summary`, `options[]`, `desk_only` (bool). The envelope has `item` unless it is a project gate |
+| `gate_ruled` | codersforge | `gate`, `ruling` (one of the kind's rulings, §7.1), `revise_target?` (`requirements` \| `implementation`), `note?`, `review_by?` (UTC date), `party?`, `channel` (`tui` \| `console` \| `claude-app` \| `slack` \| `ntfy` \| `forge`) |
 | `finding` | codersforge | `finding_id`, `severity`, `rule?`, `at?` (`path:line`), `summary`, `source` (`verifier` \| `security-auditor` \| `operator`) |
 | `finding_resolved` | codersforge | `finding_id`, `how` (`fixed` \| `accepted` \| `invalid`), `verified_by` |
 | `lesson` | codersforge | `lesson_id`, `from_item?`, `tags[]`, `summary` |
@@ -238,13 +251,67 @@ The current state of an item is the `to` of its last `state` event, or
 
 ## 6. State machines
 
-`codersforge move` MUST refuse any transition not listed for the item's type, and any
-gated transition whose gate has not been ruled `accept` (or `accept_risk`).
+Workflows are defined in `src/codersforge/workflows.yaml` and loaded by the
+shared core. The diagrams and tables below are generated from that file.
 
-Every non-terminal state can also move to `PARKED` (and back to the state it
-came from) and to `ABANDONED` (terminal), with a note.
+`codersforge move <ID> <STATE>` MUST refuse (exit 2):
 
-### 6.1 Epic
+| Reason | When |
+|---|---|
+| `transition_not_allowed` | The transition is not listed for the item's type |
+| `gate_not_ruled` | A required gate has not been opened, has not been given the required ruling, or was already used by an earlier transition |
+| `condition_unmet` | Another requirement is not met; the detail names each one |
+| `condition_unavailable` | A requirement this version cannot evaluate yet; it never passes by default |
+| `use_command` | The transition is made by a command (`codersforge archive`), not `move` |
+
+Two transitions with the same from and to are alternatives: either one's
+requirements are enough. A gate authorizes one transition, and the `state`
+event records it in `gate`; moving through that edge again needs a new gate.
+
+Every open (non-terminal) state can also move to `PARKED`, and back only to
+the state it came from, and to `ABANDONED` (terminal). Both need `--note`.
+Security findings are never parked or abandoned. They leave `OPEN` only through
+a risk response or a finding that they are not a risk (§7.4).
+
+### 6.1 Project changes
+
+`config.yaml` `workflows` can make a workflow stricter, never looser:
+
+```yaml
+workflows:
+  feature:
+    require:                      # add requirements to an existing transition
+      - {from: BUILD, to: VERIFY, requires: [checks_pass]}
+    insert:                       # put a new state into an existing transition
+      - {state: PEER_REVIEW, between: [DOCS, PRESENT], requires: ["gate:PEER"]}
+```
+
+For `insert`, DOCS → PEER_REVIEW gets the new requirements and PEER_REVIEW →
+PRESENT keeps DOCS → PRESENT's. A mistake is a config error (exit 5). Changing
+`workflows` is a desk-only operator decision (`WORKFLOW` gate, §7.1).
+
+### 6.2 Conditions
+
+| Condition | Passes when |
+|---|---|
+| `gate:KIND` | The item's latest `KIND` gate has a passing ruling (`accept`, or as §7.1 says) and is unused |
+| `gate_ruled:KIND=ruling` | The latest `KIND` gate is ruled exactly that and is unused |
+| `gate_pending:KIND` | A new `KIND` gate is open and waiting for a ruling (a decision is being reconsidered) |
+| `gate_revise:KIND[/target]` | The latest `KIND` gate is ruled `revise` (with that `revise_target`) and unused |
+| `gate_if_opened:KIND` | No `KIND` gate was opened, or the latest one was accepted |
+| `field_in:name=a,b` | The front-matter field is one of the values |
+| `findings_open` | The item has a `finding` with no `finding_resolved` |
+| `findings_closed` | It has none |
+| `checks_pass` | Every check in `config.yaml` `checks` has a latest `check_run` of `pass` for the item |
+| `pr_merged` | A `pr` event for the item has `action: merged` |
+| `review_due` | The latest `RESPONSE` ruling's `review_by` date is before today (UTC) |
+| `criteria_pass`, `integration_failed`, `fix_merged`, `recheck_failed`, `recheck_passed` | Not recorded yet in this version: always `condition_unavailable` |
+
+### 6.3 Workflows
+
+<!-- generated:workflows (scripts/gen_docs.py; edit src/codersforge/workflows.yaml) -->
+
+#### Epic
 
 ```mermaid
 stateDiagram-v2
@@ -256,11 +323,19 @@ stateDiagram-v2
     INTEGRATION --> ACTIVE: integration fails
     INTEGRATION --> REVIEW
     REVIEW --> DONE: EPIC_REVIEW accept
-    REVIEW --> BREAKDOWN: revise (G0 again)
-    DONE --> [*]
+    REVIEW --> BREAKDOWN: EPIC_REVIEW revise
+    DONE --> ARCHIVED: via archive
+    ARCHIVED --> [*]
 ```
 
-### 6.2 Feature
+| From | To | Requires (all of) |
+|---|---|---|
+| BREAKDOWN | ACTIVE | `gate:G0` — G0 accept |
+| INTEGRATION | ACTIVE | `integration_failed` — integration fails |
+| REVIEW | DONE | `gate:EPIC_REVIEW` — EPIC_REVIEW accept |
+| REVIEW | BREAKDOWN | `gate_revise:EPIC_REVIEW` — EPIC_REVIEW revise |
+
+#### Feature
 
 ```mermaid
 stateDiagram-v2
@@ -271,67 +346,172 @@ stateDiagram-v2
     TESTS --> BUILD
     BUILD --> VERIFY
     VERIFY --> BUILD: findings open
-    VERIFY --> DOCS: all criteria and checks pass
+    VERIFY --> DOCS: no open findings and all acceptance criteria pass and required checks pass
     DOCS --> PRESENT
-    PRESENT --> MERGE: G2 accept (and CONTAINER passed)
-    PRESENT --> SPEC: G2 revise, requirements
-    PRESENT --> BUILD: G2 revise, implementation
-    MERGE --> DONE: pr merged
-    DONE --> ARCHIVED: codersforge archive
+    PRESENT --> MERGE: G2 accept and CONTAINER passed (if opened)
+    PRESENT --> SPEC: G2 revise (requirements)
+    PRESENT --> BUILD: G2 revise (implementation)
+    MERGE --> DONE: PR merged
+    DONE --> ARCHIVED: via archive
     ARCHIVED --> [*]
 ```
 
-| From | To | Condition |
+| From | To | Requires (all of) |
 |---|---|---|
-| SPEC | PLAN | G1 accepted |
-| VERIFY | BUILD | Findings open (fix loop) |
-| VERIFY | DOCS | All acceptance criteria pass; required checks pass |
-| PRESENT | MERGE | G2 accepted (and CONTAINER passed, if one was opened) |
-| PRESENT | SPEC | G2 revise, target `requirements` |
-| PRESENT | BUILD | G2 revise, target `implementation` |
-| MERGE | DONE | `pr` event with `action: merged` |
+| SPEC | PLAN | `gate:G1` — G1 accept |
+| VERIFY | BUILD | `findings_open` — findings open |
+| VERIFY | DOCS | `findings_closed` — no open findings; `criteria_pass` — all acceptance criteria pass; `checks_pass` — required checks pass |
+| PRESENT | MERGE | `gate:G2` — G2 accept; `gate_if_opened:CONTAINER` — CONTAINER passed (if opened) |
+| PRESENT | SPEC | `gate_revise:G2/requirements` — G2 revise (requirements) |
+| PRESENT | BUILD | `gate_revise:G2/implementation` — G2 revise (implementation) |
+| MERGE | DONE | `pr_merged` — PR merged |
 
-### 6.3 Other types
-
-| Type | Path |
-|---|---|
-| Bug | INTAKE → REPRO → (G1 unless severity is critical or high) → BUILD ⇄ VERIFY → PRESENT ─[G2]→ MERGE → DONE |
-| Chore | INTAKE → BUILD ⇄ VERIFY → PRESENT ─[G2]→ MERGE → DONE |
-| Refactor | INTAKE → PLAN → BUILD ⇄ VERIFY → PRESENT ─[G2]→ MERGE → DONE |
-| Spike | INTAKE → RESEARCH → PRESENT ─[G2]→ DONE |
-| Security finding | OPEN → REMEDIATING → VERIFYING → CLOSED; OPEN or REMEDIATING ─[RISK]→ RISK_ACCEPTED; RISK_ACCEPTED → OPEN when `expires` passes |
-
-Bug:
+#### Bug
 
 ```mermaid
 stateDiagram-v2
     [*] --> INTAKE
     INTAKE --> REPRO
     REPRO --> BUILD: severity critical or high
-    REPRO --> BUILD: G1 accept (medium or low)
+    REPRO --> BUILD: G1 accept
     BUILD --> VERIFY
     VERIFY --> BUILD: findings open
-    VERIFY --> PRESENT
-    PRESENT --> MERGE: G2 accept
+    VERIFY --> PRESENT: no open findings and all acceptance criteria pass and required checks pass
+    PRESENT --> MERGE: G2 accept and CONTAINER passed (if opened)
     PRESENT --> BUILD: G2 revise
-    MERGE --> DONE: pr merged
-    DONE --> [*]
+    MERGE --> DONE: PR merged
+    DONE --> ARCHIVED: via archive
+    ARCHIVED --> [*]
 ```
 
-Security finding:
+| From | To | Requires (all of) |
+|---|---|---|
+| REPRO | BUILD | `field_in:severity=critical,high` — severity critical or high |
+| REPRO | BUILD | `gate:G1` — G1 accept |
+| VERIFY | BUILD | `findings_open` — findings open |
+| VERIFY | PRESENT | `findings_closed` — no open findings; `criteria_pass` — all acceptance criteria pass; `checks_pass` — required checks pass |
+| PRESENT | MERGE | `gate:G2` — G2 accept; `gate_if_opened:CONTAINER` — CONTAINER passed (if opened) |
+| PRESENT | BUILD | `gate_revise:G2` — G2 revise |
+| MERGE | DONE | `pr_merged` — PR merged |
+
+#### Chore
+
+```mermaid
+stateDiagram-v2
+    [*] --> INTAKE
+    INTAKE --> BUILD
+    BUILD --> VERIFY
+    VERIFY --> BUILD: findings open
+    VERIFY --> PRESENT: no open findings and required checks pass
+    PRESENT --> MERGE: G2 accept and CONTAINER passed (if opened)
+    PRESENT --> BUILD: G2 revise
+    MERGE --> DONE: PR merged
+    DONE --> ARCHIVED: via archive
+    ARCHIVED --> [*]
+```
+
+| From | To | Requires (all of) |
+|---|---|---|
+| VERIFY | BUILD | `findings_open` — findings open |
+| VERIFY | PRESENT | `findings_closed` — no open findings; `checks_pass` — required checks pass |
+| PRESENT | MERGE | `gate:G2` — G2 accept; `gate_if_opened:CONTAINER` — CONTAINER passed (if opened) |
+| PRESENT | BUILD | `gate_revise:G2` — G2 revise |
+| MERGE | DONE | `pr_merged` — PR merged |
+
+#### Refactor
+
+```mermaid
+stateDiagram-v2
+    [*] --> INTAKE
+    INTAKE --> PLAN
+    PLAN --> BUILD
+    BUILD --> VERIFY
+    VERIFY --> BUILD: findings open
+    VERIFY --> PRESENT: no open findings and required checks pass
+    PRESENT --> MERGE: G2 accept and CONTAINER passed (if opened)
+    PRESENT --> BUILD: G2 revise
+    MERGE --> DONE: PR merged
+    DONE --> ARCHIVED: via archive
+    ARCHIVED --> [*]
+```
+
+| From | To | Requires (all of) |
+|---|---|---|
+| VERIFY | BUILD | `findings_open` — findings open |
+| VERIFY | PRESENT | `findings_closed` — no open findings; `checks_pass` — required checks pass |
+| PRESENT | MERGE | `gate:G2` — G2 accept; `gate_if_opened:CONTAINER` — CONTAINER passed (if opened) |
+| PRESENT | BUILD | `gate_revise:G2` — G2 revise |
+| MERGE | DONE | `pr_merged` — PR merged |
+
+#### Spike
+
+```mermaid
+stateDiagram-v2
+    [*] --> INTAKE
+    INTAKE --> RESEARCH
+    RESEARCH --> PRESENT
+    PRESENT --> DONE: G2 accept
+    PRESENT --> RESEARCH: G2 revise
+    DONE --> ARCHIVED: via archive
+    ARCHIVED --> [*]
+```
+
+| From | To | Requires (all of) |
+|---|---|---|
+| PRESENT | DONE | `gate:G2` — G2 accept |
+| PRESENT | RESEARCH | `gate_revise:G2` — G2 revise |
+
+#### Security finding
 
 ```mermaid
 stateDiagram-v2
     [*] --> OPEN
-    OPEN --> REMEDIATING: BUG or CHORE spawned
-    REMEDIATING --> VERIFYING: fix merged
-    VERIFYING --> REMEDIATING: Auditor re-check fails
-    VERIFYING --> CLOSED: Auditor re-check passes
-    OPEN --> RISK_ACCEPTED: RISK accept_risk
-    REMEDIATING --> RISK_ACCEPTED: RISK accept_risk
-    RISK_ACCEPTED --> OPEN: expires passes
-    CLOSED --> [*]
+    OPEN --> MITIGATING: RESPONSE ruled mitigate
+    OPEN --> AVOIDING: RESPONSE ruled avoid
+    OPEN --> ACCEPTED: RESPONSE ruled accept
+    OPEN --> SHARED: RESPONSE ruled share
+    OPEN --> TRANSFERRED: RESPONSE ruled transfer
+    OPEN --> CLOSED: NOT_A_RISK accept
+    MITIGATING --> VERIFYING: fix or removal merged
+    AVOIDING --> VERIFYING: fix or removal merged
+    VERIFYING --> OPEN: Auditor re-check fails
+    VERIFYING --> CLOSED: Auditor re-check passes and RESIDUAL accept
+    ACCEPTED --> OPEN: review date passed
+    SHARED --> OPEN: review date passed
+    TRANSFERRED --> OPEN: review date passed
+    MITIGATING --> OPEN: new RESPONSE gate opened
+    AVOIDING --> OPEN: new RESPONSE gate opened
+    ACCEPTED --> OPEN: new RESPONSE gate opened
+    SHARED --> OPEN: new RESPONSE gate opened
+    TRANSFERRED --> OPEN: new RESPONSE gate opened
+    CLOSED --> ARCHIVED: via archive
+    ARCHIVED --> [*]
 ```
+
+This type cannot be parked and cannot be abandoned.
+
+| From | To | Requires (all of) |
+|---|---|---|
+| OPEN | MITIGATING | `gate_ruled:RESPONSE=mitigate` — RESPONSE ruled mitigate |
+| OPEN | AVOIDING | `gate_ruled:RESPONSE=avoid` — RESPONSE ruled avoid |
+| OPEN | ACCEPTED | `gate_ruled:RESPONSE=accept` — RESPONSE ruled accept |
+| OPEN | SHARED | `gate_ruled:RESPONSE=share` — RESPONSE ruled share |
+| OPEN | TRANSFERRED | `gate_ruled:RESPONSE=transfer` — RESPONSE ruled transfer |
+| OPEN | CLOSED | `gate:NOT_A_RISK` — NOT_A_RISK accept |
+| MITIGATING | VERIFYING | `fix_merged` — fix or removal merged |
+| AVOIDING | VERIFYING | `fix_merged` — fix or removal merged |
+| VERIFYING | OPEN | `recheck_failed` — Auditor re-check fails |
+| VERIFYING | CLOSED | `recheck_passed` — Auditor re-check passes; `gate:RESIDUAL` — RESIDUAL accept |
+| ACCEPTED | OPEN | `review_due` — review date passed |
+| SHARED | OPEN | `review_due` — review date passed |
+| TRANSFERRED | OPEN | `review_due` — review date passed |
+| MITIGATING | OPEN | `gate_pending:RESPONSE` — new RESPONSE gate opened |
+| AVOIDING | OPEN | `gate_pending:RESPONSE` — new RESPONSE gate opened |
+| ACCEPTED | OPEN | `gate_pending:RESPONSE` — new RESPONSE gate opened |
+| SHARED | OPEN | `gate_pending:RESPONSE` — new RESPONSE gate opened |
+| TRANSFERRED | OPEN | `gate_pending:RESPONSE` — new RESPONSE gate opened |
+
+<!-- /generated:workflows -->
 
 ### 6.4 Archive
 
@@ -345,30 +525,44 @@ is recorded as a `state` event to `ARCHIVED`.
 
 ### 7.1 Kinds
 
-| Kind | Opened when | Rulings | Desk-only by default |
-|---|---|---|---|
-| `CHARTER` | Charter created or changed | accept, revise, reject | yes |
-| `ONBOARD` | Draft charter from an existing codebase | accept, revise | no |
-| `G0` | Epic feature map ready | accept, revise, reject | no |
-| `G1` | Spec ready | accept, revise, reject | no |
-| `DEP` | New or upgraded dependency | accept, reject | no |
-| `PACK` | Pack proposed or upgraded | accept, reject | yes |
-| `MCP` | MCP server added or upgraded | accept, reject | yes |
-| `CONTAINER` | Container image, Dockerfile or Compose change | accept (review passed), reject | no |
-| `RISK` | A `SEC` finding will miss its deadline | accept_risk (with `expires`), reject | yes, when severity is critical or high |
-| `ESC` | Loop exhausted, conflict, or out-of-scope request | free-form direction (`note` required) | no |
-| `RUN` | Before code from an external contribution is built or tested | accept (sandboxed run), reject | no |
-| `G2` | Evaluation packet ready | accept, revise, reject | no |
-| `EPIC_REVIEW` | Epic integration verified | accept, revise | no |
+| Kind | On | Opened when | Rulings | Desk-only |
+|---|---|---|---|---|
+| `CHARTER` | project | Charter created or changed | accept, revise, reject | always |
+| `WORKFLOW` | project | `config.yaml` `workflows` added or changed (§6.1) | accept, reject | always |
+| `ONBOARD` | project | Draft charter from an existing codebase | accept, revise | no |
+| `PACK` | project | Pack proposed or upgraded | accept, reject | always |
+| `MCP` | project | MCP server added or upgraded | accept, reject | always |
+| `G0` | epic | Epic feature map ready | accept, revise, reject | no |
+| `G1` | feature, bug | Spec ready | accept, revise, reject | no |
+| `DEP` | any item | New or upgraded dependency | accept, reject | no |
+| `CONTAINER` | any item | Container image, Dockerfile or Compose change | accept (review passed), reject | no |
+| `RESPONSE` | sec | A risk response is chosen or reconsidered (§7.4) | accept, avoid, mitigate, share, transfer (`note` always; `--review-by` for accept, share, transfer; `--party` for share, transfer) | always (every gate on a `sec` item) |
+| `RESIDUAL` | sec | A fix or removal is verified and the remaining risk needs an owner | accept (`note` required), reject | always |
+| `NOT_A_RISK` | sec | Assessment finds the finding is not a risk | false_positive, duplicate, not_applicable (`note` with the evidence; for a duplicate, the original `SEC-` ID), reject | always |
+| `ESC` | any item | Loop exhausted, conflict, or out-of-scope request | accept, reject (`note` required: the direction) | no |
+| `RUN` | any item | Before code from an external contribution is built or tested | accept (sandboxed run), reject | no |
+| `G2` | feature, bug, chore, refactor, spike | Evaluation packet ready | accept, revise (with `--target requirements` or `implementation`), reject | no |
+| `EPIC_REVIEW` | epic | Epic integration verified | accept, revise | no |
 
 ### 7.2 Rules
 
 - Only the `operator` identity can rule a gate. `codersforge gate rule` MUST refuse any
-  other caller.
-- A desk-only gate MUST be refused when `channel` is `claude-app`, `slack`, `ntfy` or `forge`.
-- `revise` on G2 MUST carry `revise_target`.
-- `accept_risk` MUST carry `expires` (UTC date) and `note`.
-- A gate is ruled once. Re-deciding opens a new gate (`n + 1`).
+  other caller (exit 2, `operator_only`).
+- A desk-only gate MUST be refused when `channel` is `claude-app`, `slack`, `ntfy` or
+  `forge` (exit 2, `desk_only`). `--channel` defaults to `tui` in the TUI's session
+  and `console` otherwise.
+- Desk-only is fixed when the gate opens and recorded in `gate_opened`. It is the
+  "always" rows above plus `config.yaml` `notify.desk_only`, whose entries are `KIND`
+  or `KIND-<severity>`. A project can add entries; it cannot remove the baseline.
+- `revise` on G2 MUST carry `revise_target`; other kinds take no target.
+- Rulings that need a `review_by` date (a UTC date after today), a `party` or a
+  `note` MUST carry them (§7.1).
+- Every gate on a `sec` item is desk-only, whatever its kind (`DEP`, `CONTAINER`,
+  `ESC` and `RUN` included).
+- A gate is ruled once. Re-deciding opens a new gate (`n + 1`). Only one gate of a
+  kind can be open on an item (or the project) at a time.
+- A gate authorizes one transition (§6). Moving through the same edge again needs a
+  new gate.
 
 ### 7.3 Severity scale
 
@@ -378,6 +572,28 @@ Exploited Vulnerabilities catalog is `critical` when `security.kev_is_critical`
 is true. Deadlines come from `security.deadlines` (§11).
 
 ---
+
+
+### 7.4 Security findings: risk responses
+
+Security findings follow the risk responses of NIST SP 800-39, *Managing
+Information Security Risk*: accept, avoid, mitigate, share or transfer. Every
+decision on a finding is the operator's, at the desk.
+
+| Response | State | Requires | Returns to `OPEN` when |
+|---|---|---|---|
+| Mitigate | `MITIGATING` → `VERIFYING` → `CLOSED` | `note`; closing needs the Auditor's re-check and a `RESIDUAL` accept | the re-check fails |
+| Avoid (remove what creates the risk) | `AVOIDING` → `VERIFYING` → `CLOSED` | `note`; closing as for mitigate | the re-check fails |
+| Accept | `ACCEPTED` | `note`, `review_by` | `review_by` passes |
+| Share | `SHARED` | `note`, `review_by`, `party` | `review_by` passes |
+| Transfer | `TRANSFERRED` | `note`, `review_by`, `party` | `review_by` passes |
+| Not a risk (assessment, not a response) | `CLOSED` | `NOT_A_RISK` ruling and evidence | — |
+
+A deferral is an acceptance with a `review_by` date and the planned treatment
+in its note. Any response can be reconsidered: opening a new `RESPONSE` gate
+lets the finding return to `OPEN`, where the new ruling takes it on. A finding
+that will miss its deadline (§7.3) needs a `RESPONSE` ruling before the
+deadline passes.
 
 ## 8. Messages
 
@@ -509,13 +725,13 @@ operator. It is not stable.
 | Command | Effect |
 |---|---|
 | `codersforge init [--project NAME]` | Create `.codersforge/` with a default `config.yaml` and an empty `events.jsonl`, and add `/.codersforge/` to `.gitignore`. The project name defaults to the directory name. Refuses (exit 2, `already_initialized`) if `.codersforge/` exists |
-| `codersforge new <type> "<title>" [--epic ID] [--priority P] [--severity S] [--depends-on ID…]` | Allocate an ID, create the item, write `created` |
-| `codersforge move <ID> <STATE> [--note …]` | Validated transition (§6) |
+| `codersforge new <type> "<title>" [--epic ID] [--priority P] [--severity S] [--depends-on ID…]` | Allocate an ID, write `created`, create the primary file. `bug` and `sec` need `--severity`; other types refuse it. `--epic` must name an epic and `--depends-on` existing items (exit 3 if not) |
+| `codersforge move <ID> <STATE> [--note …]` | Write `state` if §6 allows it, and update the front-matter; `PARKED` and `ABANDONED` need `--note` |
 | `codersforge rename <ID> "<title>"` | Write `renamed` |
-| `codersforge assign <ID> <role> [--task …]` | Write `assigned` |
-| `codersforge gate open <ID> <KIND> --summary … [--option …]` | Write `gate_opened` |
-| `codersforge gate rule <GATE-ID> <ruling> [--target …] [--note …] [--expires …] --channel …` | Operator only (§7.2) |
-| `codersforge gate list [--open]` | List gates |
+| `codersforge assign <ID> <role> [--task …]` | Write `assigned`. Only team roles (§9, not `orchestrator` or `operator`) take assignments |
+| `codersforge gate open <KIND> [ID] --summary … [--option …]` | Write `gate_opened`. Item gates need the item ID; project gates take none (§7.1) |
+| `codersforge gate rule <GATE-ID> <ruling> [--target …] [--note …] [--review-by …] [--party …] [--channel …]` | Write `gate_ruled`. Operator only (§7.2) |
+| `codersforge gate list [--open] [--item ID]` | List gates as `GATE-ID — summary — on ID — title — status` |
 | `codersforge finding add <ID> --severity S [--rule RULE-ID] [--at path:line] "<summary>"` | Write `finding` |
 | `codersforge finding resolve <FINDING-ID> --how …` | Write `finding_resolved` |
 | `codersforge msg send --to <role> --kind K [--priority P] [--reply-to MSG] "<body>"` | Orchestrator only; applies §8.3 |
@@ -586,7 +802,7 @@ quality:
 forge:
   kind: none                    # none | github | forgejo
 notify:
-  desk_only: [CHARTER, RISK-critical, RISK-high, MCP, PACK]
+  desk_only: []                 # added to the baseline (§7.2); entries KIND or KIND-severity
 ```
 
 Unknown keys MUST be rejected by `codersforge` (typos must not be silently ignored).

@@ -23,6 +23,29 @@ All notable changes to this project are documented here. The format follows
 - `codersforge hook identity`, the PreToolUse hook that pins a role from Claude
   Code's `agent_type`, runs plain `codersforge` calls under that role, and denies
   attempts to set the role.
+- `codersforge new`, `codersforge rename` and `codersforge assign`
+  (FEAT-0004 — Items and IDs): IDs are allocated per prefix under the write lock
+  and never reused; each item gets a primary file with validated front-matter;
+  output names items as `ID — title — path`.
+- `codersforge move` (FEAT-0005 — State machines): workflows for all seven item
+  types are defined in `src/codersforge/workflows.yaml` and enforced; refusals
+  name their reason (`transition_not_allowed`, `gate_not_ruled`,
+  `condition_unmet`, `condition_unavailable`, `use_command`); `PARKED` and
+  `ABANDONED` with a note.
+- `config.yaml` `workflows`: a project can add requirements to a transition or
+  insert a state into one, never loosen a workflow.
+- CONTRACT §6 diagrams and tables are generated from `workflows.yaml`
+  (`python scripts/gen_docs.py`); a test fails if they drift.
+- `codersforge gate open`, `codersforge gate rule` and `codersforge gate list`
+  (FEAT-0006 — Gates): only the operator rules; a gate is ruled once; desk-only
+  gates refuse remote channels; the desk-only baseline (CHARTER, WORKFLOW,
+  MCP, PACK, and every gate on a security finding) can be extended in
+  `config.yaml` but not reduced; project gates (`CHARTER:1`) carry no item;
+  each gate kind declares its own rulings.
+- Security findings follow NIST SP 800-39 risk responses: `RESPONSE` (accept,
+  avoid, mitigate, share, transfer), `RESIDUAL` before closing a fix, and
+  `NOT_A_RISK` for false positives, duplicates and findings that do not apply.
+  Findings are never parked or abandoned.
 - Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
   manifest and a test that fails if the vendored files are edited in place.
 

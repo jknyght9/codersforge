@@ -109,7 +109,7 @@ feature's `tasks.md`.
 | Chore | `CHORE-` | Build → verify | PR |
 | Refactor | `REFAC-` | Plan → build → verify, behavior unchanged, existing tests untouched | PR |
 | Spike | `SPIKE-` | Time-boxed research, no merge | Decision record or finding |
-| Security finding | `SEC-` | Raised by the Security Auditor; spawns a BUG or CHORE; closed by Auditor re-verification or RISK acceptance | Remediation PR, or recorded risk acceptance |
+| Security finding | `SEC-` | Raised by the Security Auditor; the operator chooses a NIST SP 800-39 risk response (accept, avoid, mitigate, share, transfer); never parked or abandoned | Remediation PR with residual-risk acceptance, a dated acceptance, share or transfer, or a recorded "not a risk" assessment |
 
 Other identifiers: `RULE-` (charter rules), `ADR-` (decision records),
 `LESSON-` (learning ledger), `GATE` events reference the item they gate.
@@ -178,8 +178,10 @@ paths and context manifests.
 | **Security Auditor** (CISO function) | Scheduled and event-driven review of the whole codebase and dependencies; triage scanner output; create `SEC-` findings and remediation items; re-verify fixes; propose security rules | Whole repo (read-only), scanner results, SBOM, advisories, RULEs, threat model | `.codersforge/security/**`, `SEC-` findings and items via `codersforge` | Any source, test or charter file; closing its own findings without re-verification |
 
 The Security Auditor reports to the operator, not the orchestrator: no other role
-can close, downgrade or suppress its findings. A finding closes only by Auditor
-re-verification or an operator RISK acceptance (§6.4).
+can close, downgrade or suppress its findings. Every decision on a finding is a
+desk-only operator ruling: a NIST SP 800-39 risk response, a residual-risk
+acceptance after Auditor re-verification, or an assessment that it is not a
+risk (CONTRACT §7.4). Findings are never parked or abandoned.
 
 **Model per role** is configurable (§13). Suggested defaults: Opus for
 Architect and Verifier; Sonnet for Developer, Test Engineer, Tech Writer,
@@ -209,7 +211,7 @@ Slash commands are what the operator types in Claude Code; each maps to roles,
 | `/codersforge:approve <GATE> [note]` | Accept one gate | — | `codersforge gate rule … accept` | — |
 | `/codersforge:revise <GATE> <requirements\|implementation> <note>` | Send an item back | — | `codersforge gate rule … revise` | — |
 | `/codersforge:resume` | Rebuild state from the event log after a crash and continue | — | `codersforge reindex` | — |
-| `/codersforge:audit` | Security sweep (normally scheduled, headless) | Security Auditor | `codersforge new SEC`, `codersforge finding` | RISK |
+| `/codersforge:audit` | Security sweep (normally scheduled, headless) | Security Auditor | `codersforge new SEC`, `codersforge finding` | RESPONSE |
 | `/codersforge:quality-sweep` | Quality sweep (normally scheduled, headless) | Architect | `codersforge new REFAC` | — |
 | `/codersforge:packs [detect\|upgrade]` | Propose packs or pack upgrades | Architect | `codersforge gate open` | PACK, MCP |
 | `/codersforge:import <adapter>` | Bring in work from a forge or markdown ledgers | — | `codersforge import` | — |
@@ -291,8 +293,10 @@ flowchart LR
 | DEP | Developer wants a new dependency | Approve / deny |
 | PACK | A stack pack is proposed, or a new pack version | Approve / reject / edit what it adds |
 | MCP | An MCP server is added or upgraded | Approve / reject / change role scoping |
-| CONTAINER | A container image, Dockerfile or Compose file is added or changed | Review report must pass, or specific findings accepted at RISK, before G2 / merge |
-| RISK | A security finding will not be fixed within its deadline | Accept with reason and **expiry date** (it returns for review), or reject and keep the deadline |
+| CONTAINER | A container image, Dockerfile or Compose file is added or changed | Review report must pass, or each failing check must become a `SEC-` finding with a desk-only risk response, before G2 / merge |
+| RESPONSE | A security finding needs a risk response, or a response is reconsidered | Accept, avoid, mitigate, share or transfer (NIST SP 800-39). Accept, share and transfer carry a **review date** (the finding returns for review); share and transfer name the party. Always desk-only |
+| RESIDUAL | A mitigated or avoided finding is re-verified | Operator accepts the remaining risk before the finding closes. Desk-only |
+| NOT_A_RISK | Assessment finds a finding is a false positive, a duplicate or not applicable | Ruled with the evidence. Desk-only |
 | ESC | Any loop exhausted or conflict found | Direct the next step |
 | RUN | Before any agent builds or tests code from an external contribution | Approve a sandboxed run / reject |
 | G2 | Evaluation packet | Accept / revise (requirements or implementation) / reject |
@@ -928,7 +932,7 @@ flowchart LR
     SEC --> ITEMS[BUG / CHORE items]
     QS --> REF[REFAC items]
     ITEMS & REF --> PIPE[Normal pipeline]
-    SEC -->|"cannot meet deadline"| RISK{{RISK gate}}
+    SEC --> RESP{{RESPONSE gate<br/>desk-only}}
 ```
 
 | Layer | Who | When | Scope |
@@ -955,11 +959,14 @@ stored in (`.codersforge/security/scans/<date>/`).
 
 - `SEC-` finding: severity, evidence, affected paths and packages, reachability
   verdict, fix guidance.
-- Each finding spawns a BUG or CHORE through the normal pipeline.
+- The operator chooses a risk response at the desk (NIST SP 800-39): mitigate
+  or avoid (a BUG or CHORE through the normal pipeline), or accept, share or
+  transfer with a review date.
 - Remediation deadlines per severity in config; overdue findings appear in the
   TUI NEEDS YOU bar.
-- A finding that cannot meet its deadline goes to the RISK gate: accepted with a
-  reason and expiry date, or rejected.
+- A finding that will miss its deadline needs a new RESPONSE ruling before the
+  deadline passes. A deferral is an acceptance with a review date and the planned
+  treatment in its note.
 
 ### Dependency freshness policy — latest stable, after a cooldown
 
@@ -1022,7 +1029,7 @@ project, the evidence, and any gap (a gap becomes a `SEC-` finding).
 | PW.8 Test executable code | Acceptance/e2e tests, security tests | Security-relevant tests exist and pass |
 | PW.9 Secure default settings | Charter rules, config review | Defaults deny, least privilege |
 | RV.1 Identify vulnerabilities continuously | Scheduled scans + advisories | Schedule met, advisories monitored |
-| RV.2 Assess, prioritize, remediate | `SEC-` findings, deadlines, RISK gate | Deadlines met; risk acceptances current |
+| RV.2 Assess, prioritize, remediate | `SEC-` findings, deadlines, RESPONSE and RESIDUAL gates | Deadlines met; every finding has a current risk response |
 | RV.3 Analyze root causes | Learning loop (§9) | Recurring classes turned into rules or checks |
 
 ### Infrastructure review
@@ -1051,7 +1058,7 @@ Dockerfile or Compose file, or base-image digest bump.
 **Trigger.** The `container-guard` hook (docker pack) detects a container change
 and opens a CONTAINER gate on the item. The Security Auditor runs the review and
 attaches its report. The item cannot pass G2 or be merged until the review
-passes or the operator accepts the specific findings at the RISK gate. The same
+passes, or each failing check is a `SEC-` finding with a risk response. The same
 review runs as a required CI check, so nothing reaches deployment around it.
 
 ```mermaid
@@ -1062,8 +1069,8 @@ flowchart LR
     RV -->|pass| OK[Item may proceed to G2]
     RV -->|fail| FD[SEC findings with fixes]
     FD --> FIX[Fix] --> RV
-    FD -->|operator accepts specific findings| RISK{{RISK gate}}
-    RISK --> OK
+    FD -->|operator responds to each finding| RESP{{RESPONSE gate}}
+    RESP --> OK
     CI[Required CI check] -.->|same review before deployment| RV
 ```
 
@@ -1278,7 +1285,7 @@ must be able to answer from there.
 |---|---|
 | Critical or High `SEC-` finding | Immediate |
 | ESC (loop exhausted, conflict) | Immediate |
-| Gate opened: G0, G1, G2, DEP, MCP, PACK, CONTAINER, RISK, CHARTER | Normal |
+| Gate opened: G0, G1, G2, DEP, MCP, PACK, CONTAINER, RESPONSE, RESIDUAL, NOT_A_RISK, CHARTER | Normal |
 | Overdue gate or finding | Reminder |
 | Daily digest: what moved, what waits | Digest |
 
@@ -1334,9 +1341,9 @@ Webhook") in May 2026; Teams alerts use a Workflows webhook.
 - Notification text passes the same sanitization filter as forge sync (§14), so
   nothing a project marks as private reaches a third-party service.
 - High-impact rulings require the TUI or the console session at the desk
-  (`notify.desk_only`). Default: CHARTER changes, RISK acceptance of Critical or
-  High findings, and MCP / PACK approvals (they grant third-party code access and
-  credentials). From the phone, these show as "waiting for you at your desk".
+  (`notify.desk_only`). Always: CHARTER and WORKFLOW changes, MCP / PACK
+  approvals (they grant third-party code access and credentials), and every gate
+  on a security finding. From the phone, these show as "waiting for you at your desk".
 - Everything else (G0, G1, G2, DEP within policy, CONTAINER after a passing
   review, ESC direction, MERGE via the forge app) can be answered from the phone.
 
@@ -1362,7 +1369,7 @@ notify:
       token_env: CODERSFORGE_NTFY_TOKEN
   digest: "07:30"
   quiet_hours: "22:00-07:00"     # Immediate events still notify
-  desk_only: [CHARTER, RISK-critical, RISK-high, MCP, PACK]   # MERGE allowed from the forge app
+  desk_only: []     # added to the fixed baseline: CHARTER, WORKFLOW, MCP, PACK, every gate on a SEC item
 ```
 
 ---
@@ -1487,7 +1494,7 @@ codersforge/
 | EPIC-0008 — Epics and other item types | Epic workflow, bug/chore/refactor/spike pipelines, parallel worktrees |
 | EPIC-0009 — Forge adapters | GitHub and Forgejo, sanitize filter |
 | EPIC-0010 — Importers | `codersforge import` adapters (forge issues, markdown ledgers), validation |
-| EPIC-0011 — Continuous security and quality | Security Auditor role, SEC items, RISK gate, scanner workflow, scheduled audit and quality sweeps, freshness policy |
+| EPIC-0011 — Continuous security and quality | Security Auditor role, SEC items, risk-response gates, scanner workflow, scheduled audit and quality sweeps, freshness policy |
 | EPIC-0012 — Untrusted contributions | Trust levels, RUN gate, sandbox runner, fork-safe CI, CODEOWNERS |
 | EPIC-0013 — Role evaluations | Eval format, cases per role, grader, CI gating |
 | EPIC-0014 — Release supply chain | Release workflow, SBOM, signing, provenance, trusted publishing, Scorecard |
@@ -1520,6 +1527,8 @@ codersforge/
 | 2026-11-18 | Role evaluations gate releases (§18A); Codersforge releases follow SSDF PS.2/PS.3 (§18B) |
 | 2026-11-18 | Name: **Codersforge**. CLI `codersforge` (not `cf`, which collides with existing tools); state in `.codersforge/`; commands `/codersforge:*`; environment variables `CODERSFORGE_*` |
 | 2026-11-18 | Orchestrator is the single relay for all communication (operator ↔ orchestrator ↔ agents); every message logged; allowed pairs enforced by `codersforge` (§8A). Agent Teams not used for now. |
+| 2026-11-18 | Workflows are YAML in the package with named, tested checks; projects may only make them stricter, as a desk-only WORKFLOW decision (CONTRACT §6) |
+| 2026-11-19 | Security findings follow NIST SP 800-39 risk responses (accept, avoid, mitigate, share, transfer); they are never parked or abandoned; every gate on one is desk-only; closing after a fix needs a residual-risk acceptance; "not a risk" is a desk-only assessment with evidence (CONTRACT §7.4) |
 
 ## 22. Open questions
 

@@ -144,12 +144,17 @@ Each is expanded into a full spec when the feature starts.
 
 ### FEAT-0005 — State machines
 - Given a feature in SPEC with no accepted G1, when `codersforge move … PLAN` runs, then it exits 2 with reason `gate_not_ruled`.
-- For every type, every transition not in CONTRACT §6 is refused (property test).
+- For every type, every transition not in CONTRACT §6 is refused (exhaustive test over every pair of states).
+- Given a project override in `config.yaml` `workflows` that names a transition that does not exist, then `codersforge verify` exits 5.
 
 ### FEAT-0006 — Gates
 - Given `CODERSFORGE_ROLE=developer`, when `codersforge gate rule` runs, then it exits 2.
 - Given a desk-only gate and `--channel ntfy`, then it exits 2 with reason `desk_only`.
 - Given G2 revise without `--target`, then it exits 1.
+- Given a `config.yaml` `notify.desk_only` entry that names no gate kind, then `codersforge verify` exits 5.
+- Given any security finding, when `codersforge move … ABANDONED` or `… PARKED` runs, then it exits 2 with reason `transition_not_allowed`.
+- Given a gate of any kind on a security finding, then it is desk-only.
+- Given a `RESPONSE` ruling of accept, share or transfer without `--review-by`, then it exits 1.
 
 ### FEAT-0007 — Findings and lessons
 - Given a finding with severity outside the scale, then it exits 1.

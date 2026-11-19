@@ -21,34 +21,17 @@ from codersforge import __version__
 from codersforge._core.config import init_project, load_config
 from codersforge._core.errors import ExitCode, ForgeError
 from codersforge._core.events import EventStore
+from codersforge._core.gates import CHANNELS, Gate, Gates
 from codersforge._core.identity import Identity, resolve, run_hook
+from codersforge._core.items import Item, Items, parse_id
 from codersforge._core.output import Output
 from codersforge._core.paths import find_root
-from codersforge.domain import DOMAIN
+from codersforge.domain import DOMAIN, NEEDS_SEVERITY, PRIORITIES, REVISE_TARGETS, SEVERITIES
 
 PROG = "codersforge"
 
-ITEM_TYPES = ("epic", "feature", "bug", "chore", "refactor", "spike", "sec")
-PRIORITIES = ("urgent", "high", "normal", "low")
-SEVERITIES = ("critical", "high", "medium", "low")
-GATE_KINDS = (
-    "CHARTER",
-    "ONBOARD",
-    "G0",
-    "G1",
-    "DEP",
-    "PACK",
-    "MCP",
-    "CONTAINER",
-    "RISK",
-    "ESC",
-    "RUN",
-    "G2",
-    "EPIC_REVIEW",
-)
-RULINGS = ("accept", "revise", "reject", "accept_risk")
-REVISE_TARGETS = ("requirements", "implementation")
-CHANNELS = ("tui", "console", "claude-app", "slack", "ntfy", "forge")
+ITEM_TYPES = tuple(t.name for t in DOMAIN.item_types)
+GATE_KINDS = tuple(k.name for k in DOMAIN.gate_kinds)
 MSG_KINDS = ("question", "answer", "finding", "proposal", "handoff")
 MSG_STATES = ("delivered", "acked", "snoozed")
 RESOLUTIONS = ("fixed", "accepted", "invalid")
@@ -102,23 +85,33 @@ def _build_assign(p: argparse.ArgumentParser) -> None:
 
 
 def _build_gate_open(p: argparse.ArgumentParser) -> None:
-    _id(p)
-    p.add_argument("kind", choices=GATE_KINDS)
-    p.add_argument("--summary", required=True)
+    p.add_argument("kind", choices=GATE_KINDS, metavar="KIND", help="gate kind (CONTRACT §7.1)")
+    p.add_argument("id", nargs="?", metavar="ID", help="item ID; omit for a project gate")
+    p.add_argument("--summary", required=True, help="what is being decided, 1-200 characters")
     p.add_argument("--option", action="append", default=[], help="an answer offered; repeatable")
 
 
 def _build_gate_rule(p: argparse.ArgumentParser) -> None:
     _id(p, "gate", "gate ID, e.g. FEAT-0123:G2:1")
-    p.add_argument("ruling", choices=RULINGS)
+    p.add_argument(
+        "ruling", metavar="RULING", help="one of the gate kind's rulings (CONTRACT §7.1)"
+    )
     p.add_argument("--target", choices=REVISE_TARGETS, help="required with revise on G2")
-    p.add_argument("--note")
-    p.add_argument("--expires", metavar="YYYY-MM-DD", help="required with accept_risk")
-    p.add_argument("--channel", choices=CHANNELS, required=True)
+    p.add_argument("--note", help="required by some rulings, e.g. every risk response")
+    p.add_argument(
+        "--review-by",
+        metavar="YYYY-MM-DD",
+        help="when an accepted, shared or transferred risk is reviewed",
+    )
+    p.add_argument("--party", help="who a risk is shared with or transferred to")
+    p.add_argument(
+        "--channel", choices=CHANNELS, help="where the ruling was made (default: tui or console)"
+    )
 
 
 def _build_gate_list(p: argparse.ArgumentParser) -> None:
     p.add_argument("--open", action="store_true", help="only gates awaiting a ruling")
+    p.add_argument("--item", metavar="ID", help="only gates on this item")
 
 
 def _build_finding_add(p: argparse.ArgumentParser) -> None:
@@ -197,7 +190,7 @@ GROUPS: tuple[tuple[str, str, tuple[tuple[str, str, Builder, str], ...]], ...] =
         "gate",
         "open, rule and list gates",
         (
-            ("open", "open a gate on an item", _build_gate_open, "FEAT-0006"),
+            ("open", "open a gate on an item or the project", _build_gate_open, "FEAT-0006"),
             ("rule", "rule on a gate (operator only)", _build_gate_rule, "FEAT-0006"),
             ("list", "list gates", _build_gate_list, "FEAT-0006"),
         ),
@@ -301,6 +294,12 @@ class Context:
     out: Output
     identity: Identity | None = None
 
+    def who(self) -> Identity:
+        """The pinned identity; an internal error if the command was not given one."""
+        if self.identity is None:
+            raise ForgeError(ExitCode.INTERNAL, "no_identity", f"{self.args.command_name} wrote")
+        return self.identity
+
     def emit(
         self,
         store: EventStore,
@@ -311,12 +310,11 @@ class Context:
         title: str | None = None,
     ) -> dict[str, Any]:
         """Append an event as the pinned identity. There is no way to name another actor."""
-        if self.identity is None:
-            raise ForgeError(ExitCode.INTERNAL, "no_identity", f"{self.args.command_name} wrote")
+        who = self.who()
         return store.append(
             event_type,
-            actor=self.identity.role,
-            session=self.identity.session,
+            actor=who.role,
+            session=who.session,
             data=data,
             item=item,
             title=title,
@@ -359,6 +357,141 @@ def _cmd_verify(ctx: Context) -> None:
     )
 
 
+def _items(ctx: Context) -> Items:
+    layout = find_root(DOMAIN, explicit=_root_arg(ctx.args))
+    config = load_config(layout, DOMAIN)
+    return Items(layout, DOMAIN, ctx.identity, config.data)
+
+
+def _where(items: Items, item: Item) -> str:
+    """``ID — title — path``, the contract's form for an item with a file."""
+    path = items.file(item).relative_to(items.layout.root)
+    return f"{item.label()} \u2014 {path}"
+
+
+def _new_fields(args: argparse.Namespace, items: Items, identity: Identity) -> dict[str, Any]:
+    """Codersforge's rules for a new item, checked before anything is written."""
+    if args.type in NEEDS_SEVERITY and args.severity is None:
+        raise ForgeError(
+            ExitCode.USAGE, "severity_required", f"a {args.type} needs --severity (CONTRACT §7.3)"
+        )
+    if args.type not in NEEDS_SEVERITY and args.severity is not None:
+        raise ForgeError(
+            ExitCode.USAGE,
+            "severity_not_allowed",
+            f"only {' and '.join(sorted(NEEDS_SEVERITY))} items have a severity",
+        )
+    known = items.all() if (args.epic or args.depends_on) else {}
+    if args.epic:
+        if args.type == "epic":
+            raise ForgeError(ExitCode.USAGE, "epic_in_epic", "an epic cannot belong to an epic")
+        parse_id(args.epic)
+        parent = known.get(args.epic)
+        if parent is None:
+            raise ForgeError(ExitCode.NOT_FOUND, "item_not_found", f"no item {args.epic}")
+        if parent.type != "epic":
+            raise ForgeError(
+                ExitCode.USAGE, "not_an_epic", f"{parent.label()} is a {parent.type}, not an epic"
+            )
+    depends_on = list(dict.fromkeys(args.depends_on))
+    for dep in depends_on:
+        parse_id(dep)
+        if dep not in known:
+            raise ForgeError(ExitCode.NOT_FOUND, "item_not_found", f"no item {dep}")
+    # Trust records where the request came from (CONTRACT §4). `new` never makes
+    # external items: those arrive through import.
+    trust = "operator" if identity.role in {"operator", "orchestrator"} else "trusted"
+    return {
+        "epic": args.epic,
+        "priority": args.priority,
+        "severity": args.severity,
+        "depends_on": depends_on,
+        "trust": trust,
+    }
+
+
+def _cmd_new(ctx: Context) -> None:
+    items = _items(ctx)
+    fields = _new_fields(ctx.args, items, ctx.who())
+    item = items.create(ctx.args.type, ctx.args.title, fields)
+    ctx.out.result(item.as_dict(), f"Created {_where(items, item)}")
+
+
+def _cmd_rename(ctx: Context) -> None:
+    items = _items(ctx)
+    item, old = items.rename(ctx.args.id, ctx.args.title)
+    if old == item.title:
+        ctx.out.result(item.as_dict(), f"Unchanged: {item.label()}")
+    else:
+        ctx.out.result(item.as_dict(), f"Renamed {item.label()} (was: {old})")
+
+
+def _cmd_move(ctx: Context) -> None:
+    items = _items(ctx)
+    item, old = items.move(ctx.args.id, ctx.args.state, ctx.args.note)
+    ctx.out.result(
+        {**item.as_dict(), "from": old},
+        f"Moved {item.label()}: {old} \u2192 {item.state}",
+    )
+
+
+def _cmd_assign(ctx: Context) -> None:
+    items = _items(ctx)
+    item = items.assign(ctx.args.id, ctx.args.role, ctx.args.task)
+    ctx.out.result(item.as_dict(), f"Assigned {item.label()} to {item.assignee}")
+
+
+def _gates(ctx: Context) -> Gates:
+    layout = find_root(DOMAIN, explicit=_root_arg(ctx.args))
+    config = load_config(layout, DOMAIN)
+    return Gates(layout, DOMAIN, ctx.identity, config.data)
+
+
+def _gate_line(gate: Gate, titles: Mapping[str, str]) -> str:
+    """``GATE-ID — summary — on ID — title — status``; desk-only is marked."""
+    on = f" \u2014 on {gate.item} \u2014 {titles.get(gate.item, '?')}" if gate.item else ""
+    desk = " (desk-only)" if gate.desk_only else ""
+    return f"{gate.id} \u2014 {gate.summary}{on} \u2014 {gate.status()}{desk}"
+
+
+def _titles(gates: Gates) -> dict[str, str]:
+    return {i.id: i.title for i in Items(gates.layout, DOMAIN).all().values()}
+
+
+def _cmd_gate_open(ctx: Context) -> None:
+    gates = _gates(ctx)
+    gate = gates.open(ctx.args.kind, ctx.args.id, ctx.args.summary, ctx.args.option)
+    ctx.out.result(gate.as_dict(), f"Opened {_gate_line(gate, _titles(gates))}")
+
+
+def _cmd_gate_rule(ctx: Context) -> None:
+    gates = _gates(ctx)
+    who = ctx.who()
+    channel = ctx.args.channel or ("tui" if who.session == "tui" else "console")
+    gate = gates.rule(
+        ctx.args.gate,
+        ctx.args.ruling,
+        channel=channel,
+        target=ctx.args.target,
+        note=ctx.args.note,
+        review_by=ctx.args.review_by,
+        party=ctx.args.party,
+    )
+    ctx.out.result(gate.as_dict(), f"Ruled {_gate_line(gate, _titles(gates))}")
+
+
+def _cmd_gate_list(ctx: Context) -> None:
+    gates = _gates(ctx)
+    found = [
+        g
+        for g in gates.all().values()
+        if (not ctx.args.open or g.is_open) and (ctx.args.item is None or g.item == ctx.args.item)
+    ]
+    titles = _titles(gates)
+    lines = [_gate_line(g, titles) for g in found] or ["No gates."]
+    ctx.out.result({"gates": [g.as_dict() for g in found]}, "\n".join(lines))
+
+
 def _cmd_hook_identity(_: Context) -> None:
     # Hook output is Claude Code's format, not ours: print it as-is, or nothing.
     response = run_hook(DOMAIN, sys.stdin.read())
@@ -369,6 +502,13 @@ def _cmd_hook_identity(_: Context) -> None:
 HANDLERS: dict[str, Callable[[Context], None]] = {
     "init": _cmd_init,
     "verify": _cmd_verify,
+    "new": _cmd_new,
+    "move": _cmd_move,
+    "rename": _cmd_rename,
+    "assign": _cmd_assign,
+    "gate open": _cmd_gate_open,
+    "gate rule": _cmd_gate_rule,
+    "gate list": _cmd_gate_list,
     "hook identity": _cmd_hook_identity,
 }
 

@@ -8,6 +8,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -15,6 +16,7 @@ from codersforge import __version__, cli
 from codersforge._core.errors import ExitCode, ForgeError
 from codersforge._core.events import EventStore
 from codersforge._core.identity import resolve
+from codersforge._core.items import parse_item_file
 from codersforge._core.output import Output
 from codersforge._core.paths import Layout
 from codersforge.domain import DOMAIN
@@ -52,7 +54,7 @@ VALID_ARGS: dict[str, list[str]] = {
     "move": ["move", "FEAT-0001", "PLAN"],
     "rename": ["rename", "FEAT-0001", "New title"],
     "assign": ["assign", "FEAT-0001", "developer"],
-    "gate open": ["gate", "open", "FEAT-0001", "G1", "--summary", "Spec ready"],
+    "gate open": ["gate", "open", "G1", "FEAT-0001", "--summary", "Spec ready"],
     "gate rule": ["gate", "rule", "FEAT-0001:G1:1", "accept", "--channel", "tui"],
     "gate list": ["gate", "list", "--open"],
     "finding add": ["finding", "add", "FEAT-0001", "XSS in notes", "--severity", "high"],
@@ -127,7 +129,8 @@ def test_no_command_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None
     "argv",
     [
         ["new", "widget", "Bad type"],
-        ["gate", "rule", "FEAT-0001:G1:1", "accept"],  # --channel required
+        ["gate", "rule", "FEAT-0001:G2:1", "revise", "--target", "docs"],  # not a target
+        ["gate", "open", "G9", "FEAT-0001", "--summary", "s"],  # not a gate kind
         ["finding", "add", "FEAT-0001", "x"],  # --severity required
         ["msg", "send", "hi", "--to", "architect"],  # --kind required
         ["gate"],  # subcommand required
@@ -138,7 +141,18 @@ def test_invalid_arguments_exit_1(argv: list[str], capsys: pytest.CaptureFixture
     assert code == 1
 
 
-IMPLEMENTED = {"init", "verify", "hook identity"}
+IMPLEMENTED = {
+    "init",
+    "verify",
+    "hook identity",
+    "new",
+    "rename",
+    "assign",
+    "move",
+    "gate open",
+    "gate rule",
+    "gate list",
+}
 
 
 @pytest.mark.parametrize("command", [c for c in V1_COMMANDS if c not in IMPLEMENTED])
@@ -280,7 +294,7 @@ def test_writing_commands_refuse_without_identity(
 
 @pytest.mark.usefixtures("no_role")
 def test_read_only_commands_need_no_identity(capsys: pytest.CaptureFixture[str]) -> None:
-    for argv in (["show", "FEAT-0001"], ["list"], ["gate", "list"], ["ledger", "--check"]):
+    for argv in (["show", "FEAT-0001"], ["list"], ["ledger", "--check"]):
         code, out, _ = run(["--json", *argv], capsys)
         assert code == 10, argv
         assert json.loads(out)["error"]["reason"] == "not_implemented"
@@ -363,6 +377,131 @@ def test_hook_identity_denies_a_role_override(
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(hook_input)))
     _, out, _ = run(["hook", "identity"], capsys)
     assert json.loads(out)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+# --- items (FEAT-0004) -------------------------------------------------------------
+
+
+@pytest.fixture
+def project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> Path:
+    run(["init", "--root", str(tmp_path), "--project", "demo"], capsys)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CODERSFORGE_ROLE", "operator")
+    monkeypatch.delenv("CODERSFORGE_SESSION", raising=False)
+    return tmp_path
+
+
+def new(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, dict[str, Any]]:
+    code, out, _ = run(["--json", "new", *argv], capsys)
+    return code, json.loads(out)
+
+
+def test_three_features_are_numbered_in_order(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ids = [new(capsys, "feature", f"Feature {n}")[1]["id"] for n in range(3)]
+    assert ids == ["FEAT-0001", "FEAT-0002", "FEAT-0003"]
+
+
+def test_new_writes_front_matter_and_a_created_event(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, out, _ = run(["new", "feature", "Cleanup UI panel", "--priority", "high"], capsys)
+    assert code == 0
+    assert out.strip() == (
+        "Created FEAT-0001 \u2014 Cleanup UI panel \u2014 .codersforge/active/FEAT-0001/spec.md"
+    )
+    spec = project / ".codersforge" / "active" / "FEAT-0001" / "spec.md"
+    front, _ = parse_item_file(spec.read_text(), DOMAIN, "spec.md")
+    assert front["id"] == "FEAT-0001"
+    assert front["type"] == "feature"
+    assert front["state"] == "INTAKE"
+    assert front["priority"] == "high"
+    assert front["trust"] == "operator"
+    assert front["severity"] is None
+    (event,) = EventStore(Layout.at(project, DOMAIN), DOMAIN).events()
+    assert (event["type"], event["item"], event["title"], event["actor"]) == (
+        "created",
+        "FEAT-0001",
+        "Cleanup UI panel",
+        "operator",
+    )
+    assert event["session"] == "console"
+
+
+def test_epics_and_findings_have_their_own_files(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert new(capsys, "epic", "Core state")[1]["path"] == "epics/EPIC-0001/epic.md"
+    _, sec = new(capsys, "sec", "Token in logs", "--severity", "high")
+    assert (sec["path"], sec["severity"]) == ("active/SEC-0001/finding.md", "high")
+    _, bug = new(capsys, "bug", "Crash", "--severity", "low", "--epic", "EPIC-0001")
+    assert (bug["id"], bug["epic"]) == ("BUG-0001", "EPIC-0001")
+
+
+@pytest.mark.parametrize(
+    ("argv", "code", "reason"),
+    [
+        (["bug", "Crash"], 1, "severity_required"),
+        (["sec", "Leak"], 1, "severity_required"),
+        (["feature", "X", "--severity", "low"], 1, "severity_not_allowed"),
+        (["feature", "X", "--epic", "EPIC-0009"], 3, "item_not_found"),
+        (["feature", "X", "--epic", "FEAT-0001"], 1, "not_an_epic"),
+        (["epic", "X", "--epic", "EPIC-0001"], 1, "epic_in_epic"),
+        (["feature", "X", "--epic", "epic-1"], 1, "invalid_id"),
+        (["feature", "X", "--depends-on", "FEAT-0001", "FEAT-0042"], 3, "item_not_found"),
+        (["feature", "X" * 81], 1, "invalid_title"),
+    ],
+)
+def test_new_refuses_bad_requests(
+    project: Path, capsys: pytest.CaptureFixture[str], argv: list[str], code: int, reason: str
+) -> None:
+    new(capsys, "feature", "First")
+    new(capsys, "epic", "An epic")
+    before = len(list(EventStore(Layout.at(project, DOMAIN), DOMAIN).events()))
+    got, doc = new(capsys, *argv)
+    assert (got, doc["error"]["reason"]) == (code, reason)
+    assert len(list(EventStore(Layout.at(project, DOMAIN), DOMAIN).events())) == before
+
+
+def test_depends_on_is_kept_once_each(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    new(capsys, "feature", "A")
+    _, doc = new(capsys, "feature", "B", "--depends-on", "FEAT-0001", "FEAT-0001")
+    assert doc["depends_on"] == ["FEAT-0001"]
+
+
+def test_items_a_role_files_are_trusted_not_operator(
+    project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CODERSFORGE_ROLE", "verifier")
+    assert new(capsys, "bug", "Found it", "--severity", "medium")[1]["trust"] == "trusted"
+    monkeypatch.setenv("CODERSFORGE_ROLE", "orchestrator")
+    assert new(capsys, "chore", "Tidy")[1]["trust"] == "operator"
+
+
+def test_rename_and_assign(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    new(capsys, "feature", "Old name")
+    code, out, _ = run(["rename", "FEAT-0001", "New name"], capsys)
+    assert (code, out.strip()) == (0, "Renamed FEAT-0001 \u2014 New name (was: Old name)")
+    _, out, _ = run(["rename", "FEAT-0001", "New name"], capsys)
+    assert out.strip() == "Unchanged: FEAT-0001 \u2014 New name"
+    code, out, _ = run(["assign", "FEAT-0001", "developer", "--task", "build it"], capsys)
+    assert (code, out.strip()) == (0, "Assigned FEAT-0001 \u2014 New name to developer")
+    code, out, _ = run(["--json", "assign", "FEAT-0001", "operator"], capsys)
+    assert (code, json.loads(out)["error"]["reason"]) == (1, "unknown_role")
+    code, out, _ = run(["--json", "rename", "FEAT-0404", "x"], capsys)
+    assert (code, json.loads(out)["error"]["reason"]) == (3, "item_not_found")
+
+
+def test_item_commands_need_an_initialized_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CODERSFORGE_ROLE", "operator")
+    code, out, _ = run(["--json", "new", "feature", "x"], capsys)
+    assert (code, json.loads(out)["error"]["reason"]) == (3, "not_initialized")
 
 
 def test_error_envelope_shape() -> None:

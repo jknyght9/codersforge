@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
+from importlib.resources import files
 from types import MappingProxyType
 
-from codersforge._core.domain import Domain
+from codersforge._core.domain import Domain, GateKind, ItemType
 from codersforge._core.schema import Field
+from codersforge._core.workflow import BUILTIN_CHECKS, load_workflows
+from codersforge.checks import CHECKS
 
 #: Team roles (CONTRACT §9). The core adds ``orchestrator`` and ``operator``.
 ROLES = (
@@ -19,6 +22,106 @@ ROLES = (
     "tech-writer",
     "presenter",
     "security-auditor",
+)
+
+PRIORITIES = ("urgent", "high", "normal", "low")
+SEVERITIES = ("critical", "high", "medium", "low")
+TRUST = ("operator", "trusted", "external")
+
+#: Item types (CONTRACT §3.1, §4). Bugs and security findings carry a severity.
+ITEM_TYPES = (
+    ItemType("epic", "EPIC", path="epics/{id}/epic.md"),
+    ItemType("feature", "FEAT"),
+    ItemType("bug", "BUG"),
+    ItemType("chore", "CHORE"),
+    ItemType("refactor", "REFAC"),
+    ItemType("spike", "SPIKE"),
+    ItemType("sec", "SEC", path="active/{id}/finding.md", initial_state="OPEN"),
+)
+NEEDS_SEVERITY = frozenset({"bug", "sec"})
+
+#: Front-matter fields after the core's (CONTRACT §4), in file order.
+ITEM_SCHEMA = MappingProxyType(
+    {
+        "epic": Field("str", nullable=True),
+        "priority": Field("enum", default="normal", choices=PRIORITIES),
+        "severity": Field("enum", nullable=True, choices=SEVERITIES),
+        "release": Field("str", nullable=True),
+        "depends_on": Field("list", default=[], item=Field("str")),
+        "rules": Field("list", default=[], item=Field("str")),
+        "tags": Field("list", default=[], item=Field("str")),
+        "trust": Field("enum", default="operator", choices=TRUST),
+    }
+)
+
+REVISE_TARGETS = ("requirements", "implementation")
+#: NIST SP 800-39 risk responses.
+RISK_RESPONSES = ("accept", "avoid", "mitigate", "share", "transfer")
+#: Assessment outcomes that close a finding without a response.
+NOT_A_RISK = ("false_positive", "duplicate", "not_applicable")
+_DECIDE = ("accept", "revise", "reject")
+_YES_NO = ("accept", "reject")
+
+#: Gate kinds (CONTRACT §7.1).
+GATE_KINDS = (
+    GateKind("CHARTER", _DECIDE, project=True),
+    GateKind("ONBOARD", ("accept", "revise"), project=True),
+    GateKind("G0", _DECIDE, item_types=("epic",)),
+    GateKind("G1", _DECIDE, item_types=("feature", "bug")),
+    GateKind("DEP", _YES_NO),
+    GateKind("PACK", _YES_NO, project=True),
+    GateKind("MCP", _YES_NO, project=True),
+    GateKind("WORKFLOW", _YES_NO, project=True),
+    GateKind("CONTAINER", _YES_NO),
+    # Security findings follow NIST SP 800-39 risk responses (CONTRACT §7.4).
+    GateKind(
+        "RESPONSE",
+        RISK_RESPONSES,
+        item_types=("sec",),
+        note_required=RISK_RESPONSES,
+        review_required=("accept", "share", "transfer"),
+        party_required=("share", "transfer"),
+    ),
+    GateKind("RESIDUAL", _YES_NO, item_types=("sec",), note_required=("accept",)),
+    GateKind(
+        "NOT_A_RISK",
+        (*NOT_A_RISK, "reject"),
+        item_types=("sec",),
+        passing=NOT_A_RISK,
+        note_required=NOT_A_RISK,
+    ),
+    GateKind("ESC", _YES_NO, note_required=_YES_NO),
+    GateKind("RUN", _YES_NO),
+    GateKind(
+        "G2",
+        _DECIDE,
+        item_types=("feature", "bug", "chore", "refactor", "spike"),
+        revise_targets=REVISE_TARGETS,
+    ),
+    GateKind("EPIC_REVIEW", ("accept", "revise"), item_types=("epic",)),
+)
+
+#: Gates that are always ruled at the desk. config.yaml notify.desk_only can add more.
+DESK_ONLY = ("CHARTER", "WORKFLOW", "MCP", "PACK")
+#: Every gate on these items is ruled at the desk, whatever its kind.
+DESK_ONLY_ITEM_TYPES = ("sec",)
+
+#: Section titles for the generated CONTRACT §6.
+WORKFLOW_TITLES = {
+    "epic": "Epic",
+    "feature": "Feature",
+    "bug": "Bug",
+    "chore": "Chore",
+    "refactor": "Refactor",
+    "spike": "Spike",
+    "sec": "Security finding",
+}
+
+WORKFLOWS_FILE = "workflows.yaml"
+WORKFLOWS = load_workflows(
+    files("codersforge").joinpath(WORKFLOWS_FILE).read_text(encoding="utf-8"),
+    WORKFLOWS_FILE,
+    {**BUILTIN_CHECKS, **CHECKS},
 )
 
 _MCP_SERVER = Field(
@@ -91,6 +194,13 @@ DOMAIN = Domain(
     env_prefix="CODERSFORGE",
     event_types=("commit", "pr"),
     roles=ROLES,
+    item_types=ITEM_TYPES,
+    item_schema=ITEM_SCHEMA,
+    workflows=WORKFLOWS,
+    checks=CHECKS,
+    gate_kinds=GATE_KINDS,
+    desk_only=DESK_ONLY,
+    desk_only_item_types=DESK_ONLY_ITEM_TYPES,
     config_schema=CONFIG_SCHEMA,
     default_config=DEFAULT_CONFIG,
 )

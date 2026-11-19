@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: Apache-2.0
+# Codersforge workflows (CONTRACT §6). CONTRACT.md §6 is generated from this
+# file: run `python scripts/gen_docs.py` after changing it.
+#
+# Two transitions with the same from and to are alternatives. Every workflow
+# also has PARKED and ABANDONED unless it says `park: false` / `abandon: false`.
+schema: 1
+workflows:
+  epic:
+    initial: INTAKE
+    terminal: [DONE, ARCHIVED]
+    transitions:
+      - {from: INTAKE, to: BRIEF}
+      - {from: BRIEF, to: BREAKDOWN}
+      - {from: BREAKDOWN, to: ACTIVE, requires: ["gate:G0"]}
+      - {from: ACTIVE, to: INTEGRATION}
+      - {from: INTEGRATION, to: ACTIVE, requires: [integration_failed]}
+      - {from: INTEGRATION, to: REVIEW}
+      - {from: REVIEW, to: DONE, requires: ["gate:EPIC_REVIEW"]}
+      - {from: REVIEW, to: BREAKDOWN, requires: ["gate_revise:EPIC_REVIEW"]}
+      - {from: DONE, to: ARCHIVED, via: archive}
+      - {from: ABANDONED, to: ARCHIVED, via: archive}
+
+  feature:
+    initial: INTAKE
+    terminal: [DONE, ARCHIVED]
+    transitions:
+      - {from: INTAKE, to: SPEC}
+      - {from: SPEC, to: PLAN, requires: ["gate:G1"]}
+      - {from: PLAN, to: TESTS}
+      - {from: TESTS, to: BUILD}
+      - {from: BUILD, to: VERIFY}
+      - {from: VERIFY, to: BUILD, requires: [findings_open]}
+      - {from: VERIFY, to: DOCS, requires: [findings_closed, criteria_pass, checks_pass]}
+      - {from: DOCS, to: PRESENT}
+      - {from: PRESENT, to: MERGE, requires: ["gate:G2", "gate_if_opened:CONTAINER"]}
+      - {from: PRESENT, to: SPEC, requires: ["gate_revise:G2/requirements"]}
+      - {from: PRESENT, to: BUILD, requires: ["gate_revise:G2/implementation"]}
+      - {from: MERGE, to: DONE, requires: [pr_merged]}
+      - {from: DONE, to: ARCHIVED, via: archive}
+      - {from: ABANDONED, to: ARCHIVED, via: archive}
+
+  bug:
+    initial: INTAKE
+    terminal: [DONE, ARCHIVED]
+    transitions:
+      - {from: INTAKE, to: REPRO}
+      - {from: REPRO, to: BUILD, requires: ["field_in:severity=critical,high"]}
+      - {from: REPRO, to: BUILD, requires: ["gate:G1"]}
+      - {from: BUILD, to: VERIFY}
+      - {from: VERIFY, to: BUILD, requires: [findings_open]}
+      - {from: VERIFY, to: PRESENT, requires: [findings_closed, criteria_pass, checks_pass]}
+      - {from: PRESENT, to: MERGE, requires: ["gate:G2", "gate_if_opened:CONTAINER"]}
+      - {from: PRESENT, to: BUILD, requires: ["gate_revise:G2"]}
+      - {from: MERGE, to: DONE, requires: [pr_merged]}
+      - {from: DONE, to: ARCHIVED, via: archive}
+      - {from: ABANDONED, to: ARCHIVED, via: archive}
+
+  chore:
+    initial: INTAKE
+    terminal: [DONE, ARCHIVED]
+    transitions:
+      - {from: INTAKE, to: BUILD}
+      - {from: BUILD, to: VERIFY}
+      - {from: VERIFY, to: BUILD, requires: [findings_open]}
+      - {from: VERIFY, to: PRESENT, requires: [findings_closed, checks_pass]}
+      - {from: PRESENT, to: MERGE, requires: ["gate:G2", "gate_if_opened:CONTAINER"]}
+      - {from: PRESENT, to: BUILD, requires: ["gate_revise:G2"]}
+      - {from: MERGE, to: DONE, requires: [pr_merged]}
+      - {from: DONE, to: ARCHIVED, via: archive}
+      - {from: ABANDONED, to: ARCHIVED, via: archive}
+
+  refactor:
+    initial: INTAKE
+    terminal: [DONE, ARCHIVED]
+    transitions:
+      - {from: INTAKE, to: PLAN}
+      - {from: PLAN, to: BUILD}
+      - {from: BUILD, to: VERIFY}
+      - {from: VERIFY, to: BUILD, requires: [findings_open]}
+      - {from: VERIFY, to: PRESENT, requires: [findings_closed, checks_pass]}
+      - {from: PRESENT, to: MERGE, requires: ["gate:G2", "gate_if_opened:CONTAINER"]}
+      - {from: PRESENT, to: BUILD, requires: ["gate_revise:G2"]}
+      - {from: MERGE, to: DONE, requires: [pr_merged]}
+      - {from: DONE, to: ARCHIVED, via: archive}
+      - {from: ABANDONED, to: ARCHIVED, via: archive}
+
+  spike:
+    initial: INTAKE
+    terminal: [DONE, ARCHIVED]
+    transitions:
+      - {from: INTAKE, to: RESEARCH}
+      - {from: RESEARCH, to: PRESENT}
+      - {from: PRESENT, to: DONE, requires: ["gate:G2"]}
+      - {from: PRESENT, to: RESEARCH, requires: ["gate_revise:G2"]}
+      - {from: DONE, to: ARCHIVED, via: archive}
+      - {from: ABANDONED, to: ARCHIVED, via: archive}
+
+  # Security findings follow NIST SP 800-39: a finding leaves OPEN only through
+  # a risk response (accept, avoid, mitigate, share, transfer) or an assessment
+  # that it is not a risk. It is never parked or abandoned, and every gate on it
+  # is ruled at the desk. Accepted, shared and transferred risks return to OPEN
+  # when their review date passes; any response can be reconsidered by opening
+  # a new RESPONSE gate.
+  sec:
+    initial: OPEN
+    terminal: [CLOSED, ARCHIVED]
+    park: false
+    abandon: false
+    transitions:
+      - {from: OPEN, to: MITIGATING, requires: ["gate_ruled:RESPONSE=mitigate"]}
+      - {from: OPEN, to: AVOIDING, requires: ["gate_ruled:RESPONSE=avoid"]}
+      - {from: OPEN, to: ACCEPTED, requires: ["gate_ruled:RESPONSE=accept"]}
+      - {from: OPEN, to: SHARED, requires: ["gate_ruled:RESPONSE=share"]}
+      - {from: OPEN, to: TRANSFERRED, requires: ["gate_ruled:RESPONSE=transfer"]}
+      - {from: OPEN, to: CLOSED, requires: ["gate:NOT_A_RISK"]}
+      - {from: MITIGATING, to: VERIFYING, requires: [fix_merged]}
+      - {from: AVOIDING, to: VERIFYING, requires: [fix_merged]}
+      - {from: VERIFYING, to: OPEN, requires: [recheck_failed]}
+      - {from: VERIFYING, to: CLOSED, requires: [recheck_passed, "gate:RESIDUAL"]}
+      - {from: ACCEPTED, to: OPEN, requires: [review_due]}
+      - {from: SHARED, to: OPEN, requires: [review_due]}
+      - {from: TRANSFERRED, to: OPEN, requires: [review_due]}
+      - {from: MITIGATING, to: OPEN, requires: ["gate_pending:RESPONSE"]}
+      - {from: AVOIDING, to: OPEN, requires: ["gate_pending:RESPONSE"]}
+      - {from: ACCEPTED, to: OPEN, requires: ["gate_pending:RESPONSE"]}
+      - {from: SHARED, to: OPEN, requires: ["gate_pending:RESPONSE"]}
+      - {from: TRANSFERRED, to: OPEN, requires: ["gate_pending:RESPONSE"]}
+      - {from: CLOSED, to: ARCHIVED, via: archive}
