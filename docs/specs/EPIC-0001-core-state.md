@@ -159,6 +159,8 @@ Each is expanded into a full spec when the feature starts.
 ### FEAT-0007 — Findings and lessons
 - Given a finding with severity outside the scale, then it exits 1.
 - Given a resolved finding, then `codersforge show` lists it as resolved with `how` and `verified_by`.
+- Given a role other than the Verifier, the Security Auditor or the operator, when `codersforge finding add` runs, then it exits 2.
+- Given a Security Auditor finding, when anyone resolves it as `accepted`, then it exits 2.
 
 ### FEAT-0008 — Messages
 - Given developer → verifier, when the orchestrator sends it, then the `msg` event has `outcome: blocked` and reason `pair_denied`.

@@ -21,11 +21,14 @@ from codersforge import __version__
 from codersforge._core.config import init_project, load_config
 from codersforge._core.errors import ExitCode, ForgeError
 from codersforge._core.events import EventStore
+from codersforge._core.findings import RESOLUTIONS, Findings
 from codersforge._core.gates import CHANNELS, Gate, Gates
 from codersforge._core.identity import Identity, resolve, run_hook
 from codersforge._core.items import Item, Items, parse_id
+from codersforge._core.lessons import Lessons
 from codersforge._core.output import Output
-from codersforge._core.paths import find_root
+from codersforge._core.paths import Layout, find_root
+from codersforge._core.views import describe_item
 from codersforge.domain import DOMAIN, NEEDS_SEVERITY, PRIORITIES, REVISE_TARGETS, SEVERITIES
 
 PROG = "codersforge"
@@ -34,7 +37,6 @@ ITEM_TYPES = tuple(t.name for t in DOMAIN.item_types)
 GATE_KINDS = tuple(k.name for k in DOMAIN.gate_kinds)
 MSG_KINDS = ("question", "answer", "finding", "proposal", "handoff")
 MSG_STATES = ("delivered", "acked", "snoozed")
-RESOLUTIONS = ("fixed", "accepted", "invalid")
 
 Builder = Callable[[argparse.ArgumentParser], None]
 
@@ -173,7 +175,7 @@ COMMANDS: tuple[tuple[str, str, Builder, str], ...] = (
     ("move", "move an item to another state", _build_move, "FEAT-0005"),
     ("rename", "rename an item", _build_rename, "FEAT-0004"),
     ("assign", "assign an item to a role", _build_assign, "FEAT-0004"),
-    ("show", "show an item, its state, gates and history", _id, "FEAT-0010"),
+    ("show", "show an item, its state, gates, findings and history", _id, "FEAT-0007"),
     ("list", "list items", _build_list, "FEAT-0010"),
     ("ledger", "regenerate LEDGER.md", _build_ledger, "FEAT-0011"),
     ("reindex", "rebuild the index from the event log", _no_args, "FEAT-0010"),
@@ -492,6 +494,86 @@ def _cmd_gate_list(ctx: Context) -> None:
     ctx.out.result({"gates": [g.as_dict() for g in found]}, "\n".join(lines))
 
 
+def _layout_and_config(ctx: Context) -> tuple[Layout, Mapping[str, Any]]:
+    layout = find_root(DOMAIN, explicit=_root_arg(ctx.args))
+    return layout, load_config(layout, DOMAIN).data
+
+
+def _cmd_finding_add(ctx: Context) -> None:
+    layout, _ = _layout_and_config(ctx)
+    found = Findings(layout, DOMAIN, ctx.identity).add(
+        ctx.args.id, ctx.args.severity, ctx.args.summary, rule=ctx.args.rule, at=ctx.args.at
+    )
+    where = f" at {found.at}" if found.at else ""
+    ctx.out.result(
+        found.as_dict(), f"Raised {found.id} \u2014 {found.severity} \u2014 {found.summary}{where}"
+    )
+
+
+def _cmd_finding_resolve(ctx: Context) -> None:
+    layout, _ = _layout_and_config(ctx)
+    found = Findings(layout, DOMAIN, ctx.identity).resolve(ctx.args.finding, ctx.args.how)
+    ctx.out.result(
+        found.as_dict(), f"Resolved {found.id} \u2014 {found.summary} \u2014 {found.status()}"
+    )
+
+
+def _cmd_lesson_add(ctx: Context) -> None:
+    layout, _ = _layout_and_config(ctx)
+    lesson = Lessons(layout, DOMAIN, ctx.identity).add(
+        ctx.args.summary, from_item=ctx.args.from_item, tags=ctx.args.tag
+    )
+    ctx.out.result(lesson.as_dict(), f"Recorded {lesson.label()}")
+
+
+def _cmd_show(ctx: Context) -> None:
+    layout, _ = _layout_and_config(ctx)
+    events = list(EventStore(layout, DOMAIN).events())
+    if ctx.args.id.startswith("LESSON-"):
+        lessons = Lessons(layout, DOMAIN)
+        lesson = lessons.all().get(ctx.args.id)
+        if lesson is None:
+            raise ForgeError(ExitCode.NOT_FOUND, "lesson_not_found", f"no lesson {ctx.args.id}")
+        tags = f" [{', '.join(lesson.tags)}]" if lesson.tags else ""
+        source = f" \u2014 from {lesson.from_item}" if lesson.from_item else ""
+        ctx.out.result(lesson.as_dict(), f"{lesson.label()}{tags}{source}")
+        return
+    view = describe_item(events, DOMAIN, ctx.args.id)
+    item = view.item
+    path = (layout.state / item.path).relative_to(layout.root)
+    facts = [item.type, item.state, f"priority {item.fields.get('priority', 'normal')}"]
+    if item.fields.get("severity"):
+        facts.append(f"severity {item.fields['severity']}")
+    if item.fields.get("epic"):
+        facts.append(f"epic {item.fields['epic']}")
+    if item.assignee:
+        facts.append(f"assigned {item.assignee}")
+    lines = [f"{item.label()} \u2014 {path}", "  " + " \u00b7 ".join(facts)]
+    sections = (
+        ("Gates", [f"{g.id} \u2014 {g.summary} \u2014 {g.status()}" for g in view.gates]),
+        (
+            "Findings",
+            [
+                f"{f.id} \u2014 {f.severity} \u2014 {f.summary} \u2014 {f.status()}"
+                for f in view.findings
+            ],
+        ),
+        ("Lessons", [x.label() for x in view.lessons]),
+        (
+            "History",
+            [
+                f"{h['ts'][:16].replace('T', ' ')} {h['actor']}: {h['from']} \u2192 {h['to']}"
+                for h in view.history
+            ],
+        ),
+    )
+    for title, rows in sections:
+        if rows:
+            lines.append(f"{title}:")
+            lines.extend(f"  {row}" for row in rows)
+    ctx.out.result(view.as_dict(), "\n".join(lines))
+
+
 def _cmd_hook_identity(_: Context) -> None:
     # Hook output is Claude Code's format, not ours: print it as-is, or nothing.
     response = run_hook(DOMAIN, sys.stdin.read())
@@ -509,6 +591,10 @@ HANDLERS: dict[str, Callable[[Context], None]] = {
     "gate open": _cmd_gate_open,
     "gate rule": _cmd_gate_rule,
     "gate list": _cmd_gate_list,
+    "finding add": _cmd_finding_add,
+    "finding resolve": _cmd_finding_resolve,
+    "lesson add": _cmd_lesson_add,
+    "show": _cmd_show,
     "hook identity": _cmd_hook_identity,
 }
 

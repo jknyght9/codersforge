@@ -46,6 +46,11 @@ All notable changes to this project are documented here. The format follows
   avoid, mitigate, share, transfer), `RESIDUAL` before closing a fix, and
   `NOT_A_RISK` for false positives, duplicates and findings that do not apply.
   Findings are never parked or abandoned.
+- `codersforge finding add`, `codersforge finding resolve`, `codersforge lesson add`
+  and `codersforge show` (FEAT-0007 — Findings and lessons): finding IDs are
+  `<ITEM-ID>:F<n>`; only the Verifier, the Security Auditor and the operator raise
+  findings; the raising role or the operator resolves them; only the operator
+  accepts one, and Security Auditor findings are never accepted.
 - Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
   manifest and a test that fails if the vendored files are edited in place.
 

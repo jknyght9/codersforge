@@ -109,6 +109,7 @@ Numbers beyond 9999 use as many digits as needed (`FEAT-10000`).
 | Message ID | `msg_` + ULID | `msg_01JD3QA0B1C2D3E4F5G6H7J8K9` |
 | Gate ID | `<ITEM-ID>:<KIND>:<n>`, or `<KIND>:<n>` for a project gate (n counts from 1 per item, or project, and kind) | `FEAT-0123:G2:1`, `CHARTER:2` |
 | Session ID | Claude Code session ID, or `tui`, `console`, `ci`, `import` | `tui` |
+| Finding ID | `<ITEM-ID>:F<n>` (n counts from 1 per item) | `FEAT-0123:F2` |
 
 ### 3.3 Branches
 
@@ -732,12 +733,12 @@ operator. It is not stable.
 | `codersforge gate open <KIND> [ID] --summary … [--option …]` | Write `gate_opened`. Item gates need the item ID; project gates take none (§7.1) |
 | `codersforge gate rule <GATE-ID> <ruling> [--target …] [--note …] [--review-by …] [--party …] [--channel …]` | Write `gate_ruled`. Operator only (§7.2) |
 | `codersforge gate list [--open] [--item ID]` | List gates as `GATE-ID — summary — on ID — title — status` |
-| `codersforge finding add <ID> --severity S [--rule RULE-ID] [--at path:line] "<summary>"` | Write `finding` |
-| `codersforge finding resolve <FINDING-ID> --how …` | Write `finding_resolved` |
+| `codersforge finding add <ID> --severity S [--rule RULE-ID] [--at path:line] "<summary>"` | Write `finding` on an open item. Only the Verifier, the Security Auditor and the operator raise findings; `--at` is a relative `path:line` |
+| `codersforge finding resolve <FINDING-ID> --how fixed\|accepted\|invalid` | Write `finding_resolved`, once, by the role that raised it or the operator (`verified_by`). Only the operator accepts, and Security Auditor findings are never accepted: they become `SEC` items with a risk response (§7.4) |
 | `codersforge msg send --to <role> --kind K [--priority P] [--reply-to MSG] "<body>"` | Orchestrator only; applies §8.3 |
 | `codersforge msg state <MSG-ID> <state> [--until …]` | Write `msg_state` |
-| `codersforge lesson add [--from ID] [--tag T…] "<summary>"` | Write `lesson` |
-| `codersforge show <ID>` | Item, state, gates, history |
+| `codersforge lesson add [--from ID] [--tag T…] "<summary>"` | Write `lesson` with the next `LESSON-` ID. Tags are lower-case words joined by hyphens, at most 10 |
+| `codersforge show <ID>` | An item with its gates, findings, lessons and state history, or a lesson. Read-only |
 | `codersforge list [--type T] [--state S] [--epic ID] [--open]` | List items |
 | `codersforge ledger [--check]` | Regenerate `LEDGER.md`; `--check` fails if it is stale |
 | `codersforge reindex` | Rebuild `.index.sqlite` and front-matter `state` from events |

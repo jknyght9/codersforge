@@ -201,6 +201,11 @@ DOMAIN = Domain(
     gate_kinds=GATE_KINDS,
     desk_only=DESK_ONLY,
     desk_only_item_types=DESK_ONLY_ITEM_TYPES,
+    severities=SEVERITIES,
+    # Security Auditor findings are never accepted as a finding: they become SEC
+    # items with a risk response (CONTRACT §7.4).
+    finding_sources=("verifier", "security-auditor"),
+    no_accept_sources=("security-auditor",),
     config_schema=CONFIG_SCHEMA,
     default_config=DEFAULT_CONFIG,
 )
