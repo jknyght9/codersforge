@@ -60,6 +60,9 @@ artifacts = ["src/codersforge/_core/CORE_VERSION"]
 line-length = 100
 target-version = "py311"
 src = ["src", "tests"]
+# The vendored core is linted and formatted in pluginforge; here it is generated
+# output (scripts/vendor.py) and a test checks it against CORE_VERSION.
+extend-exclude = ["src/codersforge/_core", "tests/core"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "N", "PL"]

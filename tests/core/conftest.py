@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from codersforge._core.config import init_project
-from codersforge._core.domain import Domain, GateKind, ItemType
+from codersforge._core.domain import Domain, GateKind, ItemType, MessageRule
 from codersforge._core.events import EventStore
 from codersforge._core.paths import Layout
 from codersforge._core.schema import Field
@@ -93,6 +93,10 @@ TEST_DOMAIN = Domain(
     desk_only=("BUDGET", "SCRAP", "RISK-high"),
     finding_sources=("developer", "verifier"),
     no_accept_sources=("verifier",),
+    message_rules=(
+        MessageRule(("developer",), ("verifier",), ("question",)),
+        MessageRule(("verifier",), ("developer",)),
+    ),
     workflows=load_workflows(WORKFLOWS_YAML, "test", {**BUILTIN_CHECKS, **TEST_CHECKS}),
     checks=TEST_CHECKS,
     config_schema={

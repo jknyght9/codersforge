@@ -51,6 +51,11 @@ All notable changes to this project are documented here. The format follows
   `<ITEM-ID>:F<n>`; only the Verifier, the Security Auditor and the operator raise
   findings; the raising role or the operator resolves them; only the operator
   accepts one, and Security Auditor findings are never accepted.
+- `codersforge msg send` and `codersforge msg state` (FEAT-0008 — Messages): only
+  the orchestrator relays; the allowed-pairs matrix is enforced, and a denied
+  pair is recorded as blocked (`pair_denied`) before it is refused; nobody can
+  message the Security Auditor or the operator; `config.yaml` can remove pairs
+  but never add them.
 - Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
   manifest and a test that fails if the vendored files are edited in place.
 

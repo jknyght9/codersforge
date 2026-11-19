@@ -26,6 +26,10 @@ from codersforge._core.gates import CHANNELS, Gate, Gates
 from codersforge._core.identity import Identity, resolve, run_hook
 from codersforge._core.items import Item, Items, parse_id
 from codersforge._core.lessons import Lessons
+from codersforge._core.messages import KINDS as MSG_KINDS
+from codersforge._core.messages import PRIORITIES as MSG_PRIORITIES
+from codersforge._core.messages import STATES as MSG_STATES
+from codersforge._core.messages import Messages
 from codersforge._core.output import Output
 from codersforge._core.paths import Layout, find_root
 from codersforge._core.views import describe_item
@@ -35,8 +39,6 @@ PROG = "codersforge"
 
 ITEM_TYPES = tuple(t.name for t in DOMAIN.item_types)
 GATE_KINDS = tuple(k.name for k in DOMAIN.gate_kinds)
-MSG_KINDS = ("question", "answer", "finding", "proposal", "handoff")
-MSG_STATES = ("delivered", "acked", "snoozed")
 
 Builder = Callable[[argparse.ArgumentParser], None]
 
@@ -130,17 +132,20 @@ def _build_finding_resolve(p: argparse.ArgumentParser) -> None:
 
 
 def _build_msg_send(p: argparse.ArgumentParser) -> None:
-    p.add_argument("body")
-    p.add_argument("--to", required=True, metavar="ROLE")
+    p.add_argument("body", help="the message, at most 8 KiB; put larger content in a file")
+    p.add_argument("--from", dest="sender", required=True, metavar="ROLE", help="who said it")
+    p.add_argument("--to", required=True, metavar="ROLE", help="who it is for")
     p.add_argument("--kind", choices=MSG_KINDS, required=True)
-    p.add_argument("--priority", choices=("urgent", "normal", "low"), default="normal")
+    p.add_argument("--priority", choices=MSG_PRIORITIES, default="normal")
     p.add_argument("--reply-to", metavar="MSG-ID")
 
 
 def _build_msg_state(p: argparse.ArgumentParser) -> None:
     _id(p, "msg", "message ID")
     p.add_argument("state", choices=MSG_STATES)
-    p.add_argument("--until", metavar="TIMESTAMP", help="required with snoozed")
+    p.add_argument(
+        "--until", metavar="TIMESTAMP", help="required with snoozed, e.g. 2026-11-20T09:00Z"
+    )
 
 
 def _build_lesson_add(p: argparse.ArgumentParser) -> None:
@@ -526,6 +531,28 @@ def _cmd_lesson_add(ctx: Context) -> None:
     ctx.out.result(lesson.as_dict(), f"Recorded {lesson.label()}")
 
 
+def _cmd_msg_send(ctx: Context) -> None:
+    layout, config = _layout_and_config(ctx)
+    message = Messages(layout, DOMAIN, ctx.identity, config).send(
+        ctx.args.sender,
+        ctx.args.to,
+        ctx.args.kind,
+        ctx.args.body,
+        priority=ctx.args.priority,
+        reply_to=ctx.args.reply_to,
+    )
+    ctx.out.result(message.as_dict(), f"Relayed {message.label()} \u2014 {message.outcome}")
+
+
+def _cmd_msg_state(ctx: Context) -> None:
+    layout, config = _layout_and_config(ctx)
+    message = Messages(layout, DOMAIN, ctx.identity, config).set_state(
+        ctx.args.msg, ctx.args.state, until=ctx.args.until
+    )
+    until = f" until {message.until}" if message.until else ""
+    ctx.out.result(message.as_dict(), f"{message.label()} \u2014 {message.state}{until}")
+
+
 def _cmd_show(ctx: Context) -> None:
     layout, _ = _layout_and_config(ctx)
     events = list(EventStore(layout, DOMAIN).events())
@@ -595,6 +622,8 @@ HANDLERS: dict[str, Callable[[Context], None]] = {
     "finding resolve": _cmd_finding_resolve,
     "lesson add": _cmd_lesson_add,
     "show": _cmd_show,
+    "msg send": _cmd_msg_send,
+    "msg state": _cmd_msg_state,
     "hook identity": _cmd_hook_identity,
 }
 

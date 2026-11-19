@@ -606,7 +606,7 @@ events. No role addresses another role or the operator directly.
 | Field | Notes |
 |---|---|
 | `msg_id` | §3.2 |
-| `from` | Pinned identity of the role that originated it |
+| `from` | The team role the orchestrator is relaying for (`--from`). The event's `actor` is always `orchestrator` |
 | `to` | Role name |
 | `kind` | `question` \| `answer` \| `finding` \| `proposal` \| `handoff` |
 | `priority` | `urgent` \| `normal` \| `low` |
@@ -629,12 +629,24 @@ stateDiagram-v2
     acked --> [*]
 ```
 
-Each change after `sent` is a `msg_state` event.
+Each change after `sent` is a `msg_state` event. The orchestrator records
+`delivered`; the recipient (pinned identity) records `acked` and `snoozed`, and
+`snoozed` needs `--until` (a future time with a time zone). A snoozed message is
+delivered again only after `until`.
+
+A message to a pair §8.3 does not allow is still written, with `outcome:
+blocked` and `reason: pair_denied`, and `codersforge msg send` then exits 2. An
+`answer` with `--reply-to` must go from the original recipient back to its
+sender, and records `outcome: answered`.
+
+Limit: the orchestrator states `--from`. Once the SubagentStop hook records
+each subagent's output (EPIC-0002), `--from` will be checked against it.
 
 ### 8.3 Allowed pairs
 
-Enforced by `codersforge`. The default matrix (`config.yaml` → `messaging.pairs` may only
-**remove** pairs, never add the denied ones below):
+Enforced by `codersforge`. Any pair not listed is denied. `config.yaml` →
+`messaging.pairs_remove` (entries `from>to`, e.g. `developer>test-engineer`) may only
+**remove** allowed pairs, never add one:
 
 | From | To | Kinds allowed |
 |---|---|---|
@@ -735,8 +747,8 @@ operator. It is not stable.
 | `codersforge gate list [--open] [--item ID]` | List gates as `GATE-ID — summary — on ID — title — status` |
 | `codersforge finding add <ID> --severity S [--rule RULE-ID] [--at path:line] "<summary>"` | Write `finding` on an open item. Only the Verifier, the Security Auditor and the operator raise findings; `--at` is a relative `path:line` |
 | `codersforge finding resolve <FINDING-ID> --how fixed\|accepted\|invalid` | Write `finding_resolved`, once, by the role that raised it or the operator (`verified_by`). Only the operator accepts, and Security Auditor findings are never accepted: they become `SEC` items with a risk response (§7.4) |
-| `codersforge msg send --to <role> --kind K [--priority P] [--reply-to MSG] "<body>"` | Orchestrator only; applies §8.3 |
-| `codersforge msg state <MSG-ID> <state> [--until …]` | Write `msg_state` |
+| `codersforge msg send --from <role> --to <role> --kind K [--priority P] [--reply-to MSG] "<body>"` | Orchestrator only; applies §8.3, recording a denied pair as blocked (exit 2) |
+| `codersforge msg state <MSG-ID> delivered\|acked\|snoozed [--until …]` | Write `msg_state` (§8.2) |
 | `codersforge lesson add [--from ID] [--tag T…] "<summary>"` | Write `lesson` with the next `LESSON-` ID. Tags are lower-case words joined by hyphens, at most 10 |
 | `codersforge show <ID>` | An item with its gates, findings, lessons and state history, or a lesson. Read-only |
 | `codersforge list [--type T] [--state S] [--epic ID] [--open]` | List items |
@@ -788,7 +800,7 @@ models:
   security-auditor: opus
 mcp: {}                         # see DESIGN §10A
 messaging:
-  pairs_remove: []              # pairs to remove from the default matrix
+  pairs_remove: []              # from>to pairs to remove from the matrix (§8.3)
   urgent_escalate_after: 2h
 security:
   severity_scale: cvss-4.0

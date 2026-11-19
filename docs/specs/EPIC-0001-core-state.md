@@ -165,6 +165,8 @@ Each is expanded into a full spec when the feature starts.
 ### FEAT-0008 — Messages
 - Given developer → verifier, when the orchestrator sends it, then the `msg` event has `outcome: blocked` and reason `pair_denied`.
 - Given a role other than orchestrator, when `codersforge msg send` runs, then it exits 2.
+- Given any role, then no message to `security-auditor` or `operator` is allowed.
+- Given a `messaging.pairs_remove` entry that is not an allowed pair, then `codersforge verify` exits 5.
 
 ### FEAT-0009 — Walls
 - Given the verifier identity and item FEAT-0001 under verification, when it requests the developer's notes for FEAT-0001, then the API denies it and a `wall_violation` event is written.

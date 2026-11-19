@@ -6,7 +6,7 @@ from __future__ import annotations
 from importlib.resources import files
 from types import MappingProxyType
 
-from codersforge._core.domain import Domain, GateKind, ItemType
+from codersforge._core.domain import Domain, GateKind, ItemType, MessageRule
 from codersforge._core.schema import Field
 from codersforge._core.workflow import BUILTIN_CHECKS, load_workflows
 from codersforge.checks import CHECKS
@@ -105,6 +105,21 @@ GATE_KINDS = (
 DESK_ONLY = ("CHARTER", "WORKFLOW", "MCP", "PACK")
 #: Every gate on these items is ruled at the desk, whatever its kind.
 DESK_ONLY_ITEM_TYPES = ("sec",)
+
+#: Who may message whom (CONTRACT §8.3); every other pair is denied. In
+#: particular nobody messages the Security Auditor or the operator, and the
+#: Developer cannot message the Verifier.
+MESSAGE_RULES = (
+    MessageRule(("product-analyst",), ("architect",)),
+    MessageRule(("architect",), ("product-analyst", "developer")),
+    MessageRule(("developer",), ("architect",)),
+    MessageRule(("developer",), ("test-engineer",), ("question",)),
+    MessageRule(("test-engineer",), ("developer",), ("answer",)),
+    MessageRule(("data-analyst",), ("architect", "developer")),
+    MessageRule(("architect", "developer"), ("data-analyst",)),
+    MessageRule(("verifier",), ("developer",), ("finding",)),
+    MessageRule(("security-auditor",), ("*",), ("finding",)),
+)
 
 #: Section titles for the generated CONTRACT §6.
 WORKFLOW_TITLES = {
@@ -206,6 +221,7 @@ DOMAIN = Domain(
     # items with a risk response (CONTRACT §7.4).
     finding_sources=("verifier", "security-auditor"),
     no_accept_sources=("security-auditor",),
+    message_rules=MESSAGE_RULES,
     config_schema=CONFIG_SCHEMA,
     default_config=DEFAULT_CONFIG,
 )

@@ -59,7 +59,17 @@ VALID_ARGS: dict[str, list[str]] = {
     "gate list": ["gate", "list", "--open"],
     "finding add": ["finding", "add", "FEAT-0001", "XSS in notes", "--severity", "high"],
     "finding resolve": ["finding", "resolve", "F-1", "--how", "fixed"],
-    "msg send": ["msg", "send", "Which table?", "--to", "architect", "--kind", "question"],
+    "msg send": [
+        "msg",
+        "send",
+        "Which table?",
+        "--from",
+        "developer",
+        "--to",
+        "architect",
+        "--kind",
+        "question",
+    ],
     "msg state": ["msg", "state", "msg_01", "acked"],
     "lesson add": ["lesson", "add", "Pin base images by digest"],
     "show": ["show", "FEAT-0001"],
@@ -156,6 +166,8 @@ IMPLEMENTED = {
     "finding resolve",
     "lesson add",
     "show",
+    "msg send",
+    "msg state",
 }
 
 
