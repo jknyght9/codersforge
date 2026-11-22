@@ -1,7 +1,7 @@
 {
   "core": "pluginforge",
   "version": "0.8.0",
-  "source_commit": "7b9b5ef9de450ea86c647f0b3290af13d5fbaf6b",
+  "source_commit": "3b9ff1540dff2888484ea1055a58564cb97fcabb",
   "files": {
     "__init__.py": "c58efb617b5fbb9571da56487f5fa0f30d3f4ddb9f73878bab9e7474e54a76d9",
     "config.py": "3b959d4be94f3ccba091d0a68e6cbd2de353e6d423e52e01ebb291401c6dc4b0",
