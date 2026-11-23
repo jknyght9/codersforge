@@ -170,6 +170,8 @@ Each is expanded into a full spec when the feature starts.
 
 ### FEAT-0009 — Walls
 - Given the verifier identity and item FEAT-0001 under verification, when it requests the developer's notes for FEAT-0001, then the API denies it and a `wall_violation` event is written.
+- Given any role but the Security Auditor, when it creates or changes a `SEC` item, then it exits 2 with reason `wall`.
+- Given any agent, when it reads `.codersforge/events.jsonl` or writes `.claude/`, then the `lane-guard` hook denies it.
 
 ### FEAT-0010 — Index and queries
 - Given any event log, then `codersforge reindex` produces an index from which `codersforge list --json` equals a direct replay of the log.

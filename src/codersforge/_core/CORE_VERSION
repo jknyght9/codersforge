@@ -1,17 +1,17 @@
 {
   "core": "pluginforge",
-  "version": "0.8.0",
-  "source_commit": "3b9ff1540dff2888484ea1055a58564cb97fcabb",
+  "version": "0.9.0",
+  "source_commit": "2aed5f2f2257fa4c8f78c9156d27f32d33821d49",
   "files": {
-    "__init__.py": "c58efb617b5fbb9571da56487f5fa0f30d3f4ddb9f73878bab9e7474e54a76d9",
+    "__init__.py": "0c0b0335728ef34b61b276eb15cb1e7305ab5f613539387e7a41bd27c4cec9d0",
     "config.py": "3b959d4be94f3ccba091d0a68e6cbd2de353e6d423e52e01ebb291401c6dc4b0",
-    "domain.py": "c7058a0c00ded4726f41bbe0fe3693b5993e4bedf38245d37bc83047f424ea86",
+    "domain.py": "94b4a169fd6d7738255cec7d44f5d778b05d74e8101529000b3e0628d1628bbd",
     "errors.py": "756ef768fbbbc160915e7cb56989d78016c240d0d495e6c29ec62126a85b1b6e",
     "events.py": "79dc3b59e4e56c8bc0f4041e64a8964e1064cc6c300db712150f2b3316471dd5",
-    "findings.py": "04932f5be0499457f57aa555cf40e453a83d57d7e8bbaac85d4efcd9c136d6d7",
+    "findings.py": "2abf2030ae34c0e0b7813a693f88ab75002623d3586b2642692edbd15e91dccc",
     "gates.py": "4953ccef528844a541d8d61471eb0336192dd166f2a70abefb3b68d49241d4a9",
-    "identity.py": "769b4060b8f58cf124c0fd88dab8ed2d73f9a959dee16c9738262b0440c20225",
-    "items.py": "ba604b9287ca1d09fd9ddf899aad50545cacf28a583225ae00d311cd71d50821",
+    "identity.py": "cf638dfd5414323fd91fd6257378f0ddc4616a01e1bb5e9a464b9106a00b7085",
+    "items.py": "b10da4168df7ee585a33acf8fe095931baa9d4379c6d4fa6419ce7333d024c0c",
     "lessons.py": "40507b6800465df1e305ce24c334fa4669e190e85369b2d7e954a2993f5f80d2",
     "messages.py": "c79fbcfa7d0233d26cf7a49a12a3ec4e39cc4cbb47bab13371c080fe71fac511",
     "output.py": "59322b0ba6ac6a0033b3b3b4bce76b070e4cdbe2a72e38408e3bf0be864482d9",
@@ -20,6 +20,7 @@
     "schema.py": "39edbd153f2657c5a19f707e8dc99c8e13e9cb1acfe154d4cc0b99eac747393e",
     "ulid.py": "451f84887657e805697ff3c8c8046fdfa7dcf5367f600468f7109c1ce1dfa8f6",
     "views.py": "76c6c564b2db66efc760239bf4b8180619d203b94ee9d306e4a5b3f47ec41928",
+    "walls.py": "efd23dece5d7faf7a10dbb1ec0fb15ab14e47202de3a7a1175fc0960b7879cfa",
     "workflow.py": "54f35dce516fe99495a3705649540c7b75948b20ae9e733994aeaebd164a8979"
   }
 }

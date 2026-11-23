@@ -56,6 +56,11 @@ All notable changes to this project are documented here. The format follows
   pair is recorded as blocked (`pair_denied`) before it is refused; nobody can
   message the Security Auditor or the operator; `config.yaml` can remove pairs
   but never add them.
+- Walls (FEAT-0009): the Verifier cannot read the Developer's notes while an
+  item is in VERIFY; only the Security Auditor writes security findings; no
+  role reads the raw event log or writes it, `config.yaml`, `.claude/`,
+  `.mcp.json` or `~/.claude/`. Every refusal is a `wall_violation` event.
+  `codersforge hook lane-guard` applies the walls to Claude Code file tools.
 - Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
   manifest and a test that fails if the vendored files are edited in place.
 

@@ -45,6 +45,7 @@ V1_COMMANDS = [
     "backup",
     "restore",
     "hook identity",
+    "hook lane-guard",
 ]
 
 # Minimal valid arguments for every command, so parsing succeeds.
@@ -82,6 +83,7 @@ VALID_ARGS: dict[str, list[str]] = {
     "backup": ["backup"],
     "restore": ["restore", "backup.age"],
     "hook identity": ["hook", "identity"],
+    "hook lane-guard": ["hook", "lane-guard"],
 }
 
 
@@ -152,6 +154,7 @@ def test_invalid_arguments_exit_1(argv: list[str], capsys: pytest.CaptureFixture
 
 
 IMPLEMENTED = {
+    "hook lane-guard",
     "init",
     "verify",
     "hook identity",

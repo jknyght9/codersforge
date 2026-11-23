@@ -6,7 +6,7 @@ from __future__ import annotations
 from importlib.resources import files
 from types import MappingProxyType
 
-from codersforge._core.domain import Domain, GateKind, ItemType, MessageRule
+from codersforge._core.domain import Domain, GateKind, ItemType, MessageRule, Wall
 from codersforge._core.schema import Field
 from codersforge._core.workflow import BUILTIN_CHECKS, load_workflows
 from codersforge.checks import CHECKS
@@ -121,6 +121,40 @@ MESSAGE_RULES = (
     MessageRule(("security-auditor",), ("*",), ("finding",)),
 )
 
+#: Walls (CONTRACT §9.1). The test-first wall waits for item branches (EPIC-0003).
+WALLS = (
+    Wall(
+        "verifier",
+        ("verifier",),
+        read=("{state}/active/{item}/notes/**",),
+        write=("{state}/active/{item}/notes/**",),
+        while_states=("VERIFY",),
+        reason="the Verifier judges the result against the spec, not the Developer's notes",
+    ),
+    Wall(
+        "auditor",
+        ("*",),
+        exempt=("security-auditor",),
+        write=("{state}/security/**", "{state}/active/SEC-*/**"),
+        item_types=("sec",),
+        reason="only the Security Auditor records security findings",
+    ),
+    Wall(
+        "state",
+        ("*",),
+        read=("{state}/events.jsonl",),
+        write=(
+            "{state}/events.jsonl",
+            "{state}/events.lock",
+            "{state}/config.yaml",
+            ".claude/**",
+            ".mcp.json",
+            "~/.claude/**",
+        ),
+        reason="change these through codersforge or an operator decision",
+    ),
+)
+
 #: Section titles for the generated CONTRACT §6.
 WORKFLOW_TITLES = {
     "epic": "Epic",
@@ -222,6 +256,7 @@ DOMAIN = Domain(
     finding_sources=("verifier", "security-auditor"),
     no_accept_sources=("security-auditor",),
     message_rules=MESSAGE_RULES,
+    walls=WALLS,
     config_schema=CONFIG_SCHEMA,
     default_config=DEFAULT_CONFIG,
 )

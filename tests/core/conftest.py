@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from codersforge._core.config import init_project
-from codersforge._core.domain import Domain, GateKind, ItemType, MessageRule
+from codersforge._core.domain import Domain, GateKind, ItemType, MessageRule, Wall
 from codersforge._core.events import EventStore
 from codersforge._core.paths import Layout
 from codersforge._core.schema import Field
@@ -93,6 +93,23 @@ TEST_DOMAIN = Domain(
     desk_only=("BUDGET", "SCRAP", "RISK-high"),
     finding_sources=("developer", "verifier"),
     no_accept_sources=("verifier",),
+    walls=(
+        Wall(
+            "review",
+            ("verifier",),
+            read=("{state}/active/{item}/notes/**",),
+            write=("{state}/active/{item}/notes/**",),
+            while_states=("REVIEW",),
+            reason="the reviewer judges the work, not the notes",
+        ),
+        Wall("gizmos", ("*",), exempt=("developer",), item_types=("gizmo",)),
+        Wall(
+            "state",
+            ("*",),
+            read=("{state}/events.jsonl",),
+            write=("{state}/events.jsonl", "{state}/config.yaml", ".claude/**", "~/.claude/**"),
+        ),
+    ),
     message_rules=(
         MessageRule(("developer",), ("verifier",), ("question",)),
         MessageRule(("verifier",), ("developer",)),

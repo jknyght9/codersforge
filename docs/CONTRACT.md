@@ -235,7 +235,7 @@ Every event has these fields:
 | `pr` | codersforge | `forge`, `number`, `url`, `action` (`opened` \| `updated` \| `merged` \| `closed`) |
 | `sync` | codersforge | `forge`, `direction`, `objects`, `result` |
 | `budget` | codersforge | `tokens_used`, `limit`, `level` (`warn` \| `exceeded`) |
-| `wall_violation` | codersforge | `wall`, `attempted` (path or object), `denied` (true) |
+| `wall_violation` | codersforge | `wall`, `action` (`read` \| `write`), `attempted` (path or object), `denied` (true), `agent_type?` (an agent with no role; `actor` is then `orchestrator`) |
 | `agent_start` | hook | `role`, `task?` |
 | `agent_stop` | hook | `role`, `outcome` (`ok` \| `error` \| `missing_artifact`) |
 | `tool_use` | hook | `tool`, `target?`, `allowed` (bool), `reason?` |
@@ -704,19 +704,30 @@ Enforced by `codersforge`. Any pair not listed is denied. `config.yaml` →
   `codersforge ledger --check` and `codersforge hook identity`.
 - Limit: the hook sees command text, not the processes it starts. A script that
   calls `codersforge` indirectly inherits the session's environment. The signed MCP
-  identity is the authoritative channel, and lane rules MUST deny roles writes to
-  agent definitions (`.claude/agents/`, the plugin's `agents/`).
+  identity is the authoritative channel, and the `state` wall (§9.1) denies roles
+  writes to agent definitions and settings.
 
 ### 9.1 Walls
 
-| Wall | Role | Denied |
+| Wall | Restricted | Denied |
 |---|---|---|
-| `verifier` | verifier | The developer's notes, messages and `active/<ID>/notes/` for the item under verification |
-| `test-first` | test-engineer | The item's source changes until its acceptance tests are committed |
-| `auditor` | all roles except security-auditor | Writes to `.codersforge/security/` and to `SEC` findings |
+| `verifier` | verifier | Reading or writing `.codersforge/active/<ID>/notes/` while `<ID>` is in `VERIFY` (the Developer's notes). The Developer's messages never reach the Verifier (§8.3) |
+| `auditor` | every role except security-auditor | Writing `.codersforge/security/` or `.codersforge/active/SEC-*/`; `codersforge new sec`, `rename`, `assign`, `finding add` and `finding resolve` on `SEC` items |
+| `state` | every role | Reading `.codersforge/events.jsonl` (it holds every message); writing it, `events.lock`, `config.yaml`, `.claude/`, `.mcp.json` or `~/.claude/` (agent definitions, settings, hooks and MCP servers change only through codersforge or an operator decision) |
+| `test-first` | test-engineer | The item's source changes until its acceptance tests are committed. Not enforced yet: it needs per-item branches (EPIC-0003) |
 
-A denied read or write returns exit code 2 (§10.3) and writes a
-`wall_violation` event.
+"Every role" includes the orchestrator and agents with no role (`Explore`,
+another plugin's agents). The operator is never walled.
+
+A denied read or write exits 2 with reason `wall` (§10.3) and writes a
+`wall_violation` event. The `lane-guard` hook (PreToolUse, `codersforge hook
+lane-guard`) applies the path rules to Read, Write, Edit, MultiEdit,
+NotebookEdit, Glob, Grep and the paths a Bash command names; `codersforge`
+applies the item rules itself.
+
+Limits: a search (Glob, Grep) started above a walled folder is not blocked, and
+a Bash command can reach a path without naming it. Each role's agent definition
+keeps its tools narrow; the hook is the backstop, and every attempt is logged.
 
 ---
 
@@ -760,6 +771,7 @@ operator. It is not stable.
 | `codersforge backup [--to PATH]` | Write an encrypted, timestamped archive of `.codersforge/` |
 | `codersforge restore <ARCHIVE>` | Restore an archive and verify the event log replays |
 | `codersforge hook identity` | PreToolUse hook entry point: hook input on stdin, Claude Code hook output (or nothing) on stdout (§9) |
+| `codersforge hook lane-guard` | PreToolUse hook entry point that applies the walls to file access (§9.1); denies when it cannot read its input |
 
 Later epics add commands (`codersforge packs`, `codersforge import`, `codersforge portfolio`, …); each is
 added to this table when it ships.

@@ -33,6 +33,7 @@ from codersforge._core.messages import Messages
 from codersforge._core.output import Output
 from codersforge._core.paths import Layout, find_root
 from codersforge._core.views import describe_item
+from codersforge._core.walls import lane_guard_hook
 from codersforge.domain import DOMAIN, NEEDS_SEVERITY, PRIORITIES, REVISE_TARGETS, SEVERITIES
 
 PROG = "codersforge"
@@ -226,12 +227,22 @@ GROUPS: tuple[tuple[str, str, tuple[tuple[str, str, Builder, str], ...]], ...] =
     (
         "hook",
         "Claude Code hook entry points (read hook input on stdin)",
-        (("identity", "PreToolUse: pin the caller's role", _no_args, "FEAT-0003"),),
+        (
+            ("identity", "PreToolUse: pin the caller's role", _no_args, "FEAT-0003"),
+            (
+                "lane-guard",
+                "PreToolUse: deny reads and writes behind a wall",
+                _no_args,
+                "FEAT-0009",
+            ),
+        ),
     ),
 )
 
 #: Commands that run without a pinned identity (CONTRACT §9): they write no events.
-NO_IDENTITY = frozenset({"init", "verify", "show", "list", "gate list", "hook identity"})
+NO_IDENTITY = frozenset(
+    {"init", "verify", "show", "list", "gate list", "hook identity", "hook lane-guard"}
+)
 
 
 def command_names() -> list[str]:
@@ -601,6 +612,12 @@ def _cmd_show(ctx: Context) -> None:
     ctx.out.result(view.as_dict(), "\n".join(lines))
 
 
+def _cmd_hook_lane_guard(_: Context) -> None:
+    response = run_hook(DOMAIN, sys.stdin.read(), lane_guard_hook)
+    if response:
+        sys.stdout.write(response + "\n")
+
+
 def _cmd_hook_identity(_: Context) -> None:
     # Hook output is Claude Code's format, not ours: print it as-is, or nothing.
     response = run_hook(DOMAIN, sys.stdin.read())
@@ -625,6 +642,7 @@ HANDLERS: dict[str, Callable[[Context], None]] = {
     "msg send": _cmd_msg_send,
     "msg state": _cmd_msg_state,
     "hook identity": _cmd_hook_identity,
+    "hook lane-guard": _cmd_hook_lane_guard,
 }
 
 
