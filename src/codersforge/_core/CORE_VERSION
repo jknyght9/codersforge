@@ -1,9 +1,9 @@
 {
   "core": "pluginforge",
-  "version": "0.10.0",
-  "source_commit": "96250842eb0fbce5cd7ae39880fa80bd45af598f",
+  "version": "0.11.0",
+  "source_commit": "8aee971c08cb6a43520b370e82601ce8eac52117",
   "files": {
-    "__init__.py": "9d1d9d87b55d388bc7a314a0d0f4f6eda1ca39a2984ea966b7f3419abb693c74",
+    "__init__.py": "3758f61e47e740945e31c7676a9cbb4770226fef3a0f356610a6c2b92df4d497",
     "config.py": "3b959d4be94f3ccba091d0a68e6cbd2de353e6d423e52e01ebb291401c6dc4b0",
     "domain.py": "94b4a169fd6d7738255cec7d44f5d778b05d74e8101529000b3e0628d1628bbd",
     "errors.py": "756ef768fbbbc160915e7cb56989d78016c240d0d495e6c29ec62126a85b1b6e",
@@ -13,6 +13,7 @@
     "identity.py": "cf638dfd5414323fd91fd6257378f0ddc4616a01e1bb5e9a464b9106a00b7085",
     "index.py": "cc527f061307bc6fb1beeee7f7a7f52dc50b573c39463283c82caf02165bbfdc",
     "items.py": "b10da4168df7ee585a33acf8fe095931baa9d4379c6d4fa6419ce7333d024c0c",
+    "ledger.py": "43b8b3aeb97cc140dcc136c1b4d2a11b015331b225ba428e4d381d4b6c31c082",
     "lessons.py": "40507b6800465df1e305ce24c334fa4669e190e85369b2d7e954a2993f5f80d2",
     "messages.py": "c79fbcfa7d0233d26cf7a49a12a3ec4e39cc4cbb47bab13371c080fe71fac511",
     "output.py": "59322b0ba6ac6a0033b3b3b4bce76b070e4cdbe2a72e38408e3bf0be864482d9",

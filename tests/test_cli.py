@@ -155,6 +155,7 @@ def test_invalid_arguments_exit_1(argv: list[str], capsys: pytest.CaptureFixture
 
 IMPLEMENTED = {
     "hook lane-guard",
+    "ledger",
     "list",
     "reindex",
     "init",
@@ -191,7 +192,7 @@ def test_unimplemented_commands_name_their_feature(
 
 
 def test_json_output_is_exactly_one_document(capsys: pytest.CaptureFixture[str]) -> None:
-    _, out, _ = run(["--json", "ledger", "--check"], capsys)
+    _, out, _ = run(["--json", "list"], capsys)
     assert len(out.strip().splitlines()) == 1
 
 
@@ -203,11 +204,11 @@ def test_global_options_after_the_command(
     assert json.loads(out)["error"]["reason"] == "not_initialized"
 
 
-def test_quiet_still_shows_errors(capsys: pytest.CaptureFixture[str]) -> None:
-    code, out, err = run(["--quiet", "ledger", "--check"], capsys)
-    assert code == 10
+def test_quiet_still_shows_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, err = run(["--quiet", "list", "--root", str(tmp_path)], capsys)
+    assert code == 3
     assert out == ""
-    assert "not_implemented" in err
+    assert "not_initialized" in err
 
 
 def test_unexpected_error_hides_traceback(
@@ -314,13 +315,14 @@ def test_writing_commands_refuse_without_identity(
 
 
 @pytest.mark.usefixtures("no_role")
-def test_read_only_commands_need_no_identity(capsys: pytest.CaptureFixture[str]) -> None:
-    for argv in (["ledger", "--check"],):
-        code, out, _ = run(["--json", *argv], capsys)
-        assert code == 10, argv
-        assert json.loads(out)["error"]["reason"] == "not_implemented"
+def test_read_only_commands_need_no_identity(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for argv in (["ledger", "--check"], ["list"], ["show", "FEAT-0001"], ["gate", "list"]):
+        code, out, _ = run(["--json", *argv, "--root", str(tmp_path)], capsys)
+        assert (code, json.loads(out)["error"]["reason"]) == (3, "not_initialized"), argv
     code, out, _ = run(["--json", "ledger"], capsys)
-    assert json.loads(out)["error"]["reason"] == "missing_identity"
+    assert (code, json.loads(out)["error"]["reason"]) == (2, "missing_identity")
 
 
 def test_an_unknown_role_is_refused(

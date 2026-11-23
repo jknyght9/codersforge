@@ -26,6 +26,7 @@ from codersforge._core.gates import CHANNELS, Gate, Gates
 from codersforge._core.identity import Identity, resolve, run_hook
 from codersforge._core.index import Index, require_type
 from codersforge._core.items import Item, Items, parse_id
+from codersforge._core.ledger import Ledger
 from codersforge._core.lessons import Lessons
 from codersforge._core.messages import KINDS as MSG_KINDS
 from codersforge._core.messages import PRIORITIES as MSG_PRIORITIES
@@ -645,6 +646,26 @@ def _cmd_reindex(ctx: Context) -> None:
     ctx.out.result(doc, "\n".join(lines))
 
 
+def _cmd_ledger(ctx: Context) -> None:
+    layout, config = _layout_and_config(ctx)
+    ledger = Ledger(layout, DOMAIN, str(config["project"]))
+    events = list(EventStore(layout, DOMAIN).events())
+    names = [f"{DOMAIN.state_dir}/{name}" for name in ledger.paths()]
+    if ctx.args.check:
+        stale = ledger.stale(events)
+        if stale:
+            raise ForgeError(
+                ExitCode.REFUSED,
+                "ledger_stale",
+                f"out of date: {', '.join(stale)}; run `{DOMAIN.name} ledger`",
+            )
+        ctx.out.result({"stale": []}, f"Current: {', '.join(names)}")
+        return
+    changed = ledger.write(events)
+    message = f"Wrote {', '.join(changed)}" if changed else f"Already current: {', '.join(names)}"
+    ctx.out.result({"changed": changed}, message)
+
+
 def _cmd_hook_lane_guard(_: Context) -> None:
     response = run_hook(DOMAIN, sys.stdin.read(), lane_guard_hook)
     if response:
@@ -674,6 +695,7 @@ HANDLERS: dict[str, Callable[[Context], None]] = {
     "show": _cmd_show,
     "list": _cmd_list,
     "reindex": _cmd_reindex,
+    "ledger": _cmd_ledger,
     "msg send": _cmd_msg_send,
     "msg state": _cmd_msg_state,
     "hook identity": _cmd_hook_identity,

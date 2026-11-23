@@ -147,6 +147,8 @@ WALLS = (
             "{state}/events.jsonl",
             "{state}/.lock",
             "{state}/.index.sqlite",
+            "{state}/LEDGER.md",
+            "{state}/lessons/LESSONS.md",
             "{state}/config.yaml",
             ".claude/**",
             ".mcp.json",

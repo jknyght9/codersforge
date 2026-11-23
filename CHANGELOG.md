@@ -67,6 +67,10 @@ All notable changes to this project are documented here. The format follows
   log and recreates missing item files.
 - Fixed: the `state` wall protected `events.lock` instead of the real lock file
   `.lock`; it now covers `.lock` and `.index.sqlite` too.
+- `codersforge ledger [--check]` (FEAT-0011 — Ledger): `LEDGER.md` and
+  `lessons/LESSONS.md` are generated from the log, byte for byte the same for
+  the same log; `--check` exits 2 when either is stale or hand-edited. Roles
+  cannot edit either file.
 - Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
   manifest and a test that fails if the vendored files are edited in place.
 
