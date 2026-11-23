@@ -174,6 +174,7 @@ IMPLEMENTED = {
     "show",
     "msg send",
     "msg state",
+    "archive",
 }
 
 

@@ -71,6 +71,11 @@ All notable changes to this project are documented here. The format follows
   `lessons/LESSONS.md` are generated from the log, byte for byte the same for
   the same log; `--check` exits 2 when either is stale or hand-edited. Roles
   cannot edit either file.
+- `codersforge archive <ID>` (FEAT-0012 — Archive): rolls a `DONE`,
+  `ABANDONED` or closed `SEC` item into `archive/<ID>.md` with its history,
+  gates, findings, lessons and files, records the rollup's SHA-256, and removes
+  the folder. Archived items are frozen, `reindex` reports a missing or altered
+  rollup (exit 5) instead of rewriting it, and the ledger counts archived items.
 - Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
   manifest and a test that fails if the vendored files are edited in place.
 

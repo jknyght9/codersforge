@@ -149,6 +149,7 @@ WALLS = (
             "{state}/.index.sqlite",
             "{state}/LEDGER.md",
             "{state}/lessons/LESSONS.md",
+            "{state}/archive/**",
             "{state}/config.yaml",
             ".claude/**",
             ".mcp.json",
@@ -260,6 +261,7 @@ DOMAIN = Domain(
     no_accept_sources=("security-auditor",),
     message_rules=MESSAGE_RULES,
     walls=WALLS,
+    archivers=("presenter",),
     config_schema=CONFIG_SCHEMA,
     default_config=DEFAULT_CONFIG,
 )

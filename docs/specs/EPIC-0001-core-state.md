@@ -182,8 +182,12 @@ Each is expanded into a full spec when the feature starts.
 - Given an unchanged log, then `codersforge ledger --check` exits 0; after a new state event, it exits 2 until `codersforge ledger` runs.
 
 ### FEAT-0012 — Archive
-- Given a DONE item, then `codersforge archive` writes `archive/<ID>.md`, removes `active/<ID>/`, and records `ARCHIVED`.
-- Given an item not DONE or ABANDONED, then it exits 2.
+- Given a DONE item, then `codersforge archive` writes `archive/<ID>.md`, removes `active/<ID>/`, and records `ARCHIVED` with the rollup's SHA-256.
+- Given an item not DONE or ABANDONED (or a `SEC` item not CLOSED), then it exits 2 with `not_archivable`.
+- Given a role other than the orchestrator, Presenter or operator, then it exits 2; given a `SEC` item, only the operator may archive it.
+- Given a link or a non-UTF-8 file in the folder, then it exits 5 and changes nothing.
+- Given a run interrupted after the event, then running it again removes the folder only if the rollup still matches its hash.
+- Given an archived item, then rename, assign, gate open and move are refused, and `reindex` exits 5 if the rollup is missing or altered.
 
 ### FEAT-0013 — Config
 - Given an unknown key in `config.yaml`, then any command exits 5 naming the key.

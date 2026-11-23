@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from codersforge import __version__
+from codersforge._core.archive import Archiver
 from codersforge._core.config import init_project, load_config
 from codersforge._core.errors import ExitCode, ForgeError
 from codersforge._core.events import EventStore
@@ -446,6 +447,23 @@ def _cmd_rename(ctx: Context) -> None:
         ctx.out.result(item.as_dict(), f"Renamed {item.label()} (was: {old})")
 
 
+def _cmd_archive(ctx: Context) -> None:
+    layout, config = _layout_and_config(ctx)
+    done = Archiver(layout, DOMAIN, ctx.who(), config).archive(ctx.args.id)
+    rollup = (layout.state / done.item.path).relative_to(layout.root)
+    removed = f"{DOMAIN.state_dir}/{done.removed}"
+    if done.finished:
+        message = f"Finished archiving {done.item.label()}: removed {removed}, kept {rollup}"
+    else:
+        count = len(done.files)
+        noun = "file" if count == 1 else "files"
+        message = (
+            f"Archived {done.item.label()} ({done.previous_state}) \u2192 {rollup}; "
+            f"{count} {noun} rolled up, {removed} removed"
+        )
+    ctx.out.result(done.as_dict(), message)
+
+
 def _cmd_move(ctx: Context) -> None:
     items = _items(ctx)
     item, old = items.move(ctx.args.id, ctx.args.state, ctx.args.note)
@@ -642,7 +660,17 @@ def _cmd_reindex(ctx: Context) -> None:
         "items": count,
         "states_fixed": list(repair.states_fixed),
         "files_recreated": list(repair.files_recreated),
+        "archives_damaged": list(repair.archives_damaged),
     }
+    if repair.archives_damaged:
+        # A rollup is the only copy of a closed item's files: never rebuilt, always loud.
+        raise ForgeError(
+            ExitCode.DATA,
+            "archive_damaged",
+            "missing or not matching the log: "
+            + ", ".join(f"{DOMAIN.state_dir}/archive/{i}.md" for i in repair.archives_damaged)
+            + "; restore them from a backup",
+        )
     ctx.out.result(doc, "\n".join(lines))
 
 
@@ -684,6 +712,7 @@ HANDLERS: dict[str, Callable[[Context], None]] = {
     "verify": _cmd_verify,
     "new": _cmd_new,
     "move": _cmd_move,
+    "archive": _cmd_archive,
     "rename": _cmd_rename,
     "assign": _cmd_assign,
     "gate open": _cmd_gate_open,

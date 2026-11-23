@@ -71,8 +71,8 @@ Rules:
   and SHOULD be end-to-end encrypted.
 - `events.jsonl` is the source of truth. Everything marked GENERATED MUST be
   reproducible from it (plus the files it references).
-- Only `codersforge` writes `events.jsonl`, `LEDGER.md`, `.index.sqlite`, and the `state`
-  field of front-matter. Hooks MUST deny direct writes by any role.
+- Only `codersforge` writes `events.jsonl`, `LEDGER.md`, `.index.sqlite`, `archive/`, and
+  the `state` field of front-matter. Hooks MUST deny direct writes by any role.
 
 ---
 
@@ -516,9 +516,27 @@ This type cannot be parked and cannot be abandoned.
 
 ### 6.4 Archive
 
-`DONE` and `ABANDONED` items MAY be archived with `codersforge archive`: their
-`active/<ID>/` folder is rolled up into `archive/<ID>.md` and removed. Archiving
-is recorded as a `state` event to `ARCHIVED`.
+An item MAY be archived with `codersforge archive <ID>` from a state that has a
+`via archive` transition: `DONE` or `ABANDONED`, and `CLOSED` for `SEC` items.
+Any other state is refused (exit 2, `not_archivable`).
+
+- Who: the orchestrator, the Presenter and the operator. Walls still apply, so
+  only the operator archives a `SEC` item.
+- What: the item's folder (`active/<ID>/` or `epics/<ID>/`) is rolled up into
+  `archive/<ID>.md` and removed. The rollup has the item's front-matter (state
+  `ARCHIVED`), its state history, gates, findings and lessons, and every file
+  from the folder in a fenced block. A link or a file that is not UTF-8 text is
+  refused (exit 5, `archive_link`, `archive_binary`), never skipped.
+- Record: a `state` event to `ARCHIVED` whose `data` adds `path` (the rollup),
+  `was` (the old primary file) and `sha256` (of the rollup).
+- Order: the rollup is written first, then the event, then the folder is
+  removed. Running `archive` again after an interruption removes the folder if
+  the rollup still matches its hash, and refuses (exit 5, `archive_altered`)
+  otherwise, keeping the folder.
+- An archived item is frozen: `rename`, `assign`, `gate open` and `move` are
+  refused (`item_archived`). `reindex` never rewrites a rollup; it exits 5
+  (`archive_damaged`) naming any that is missing or does not match its hash.
+- `LEDGER.md` counts archived items instead of listing them.
 
 ---
 
@@ -713,7 +731,7 @@ Enforced by `codersforge`. Any pair not listed is denied. `config.yaml` →
 |---|---|---|
 | `verifier` | verifier | Reading or writing `.codersforge/active/<ID>/notes/` while `<ID>` is in `VERIFY` (the Developer's notes). The Developer's messages never reach the Verifier (§8.3) |
 | `auditor` | every role except security-auditor | Writing `.codersforge/security/` or `.codersforge/active/SEC-*/`; `codersforge new sec`, `rename`, `assign`, `finding add` and `finding resolve` on `SEC` items |
-| `state` | every role | Reading `.codersforge/events.jsonl` (it holds every message); writing it, `.lock`, `.index.sqlite`, `LEDGER.md`, `lessons/LESSONS.md`, `config.yaml`, `.claude/`, `.mcp.json` or `~/.claude/` (agent definitions, settings, hooks and MCP servers change only through codersforge or an operator decision) |
+| `state` | every role | Reading `.codersforge/events.jsonl` (it holds every message); writing it, `.lock`, `.index.sqlite`, `LEDGER.md`, `lessons/LESSONS.md`, `archive/`, `config.yaml`, `.claude/`, `.mcp.json` or `~/.claude/` (agent definitions, settings, hooks and MCP servers change only through codersforge or an operator decision) |
 | `test-first` | test-engineer | The item's source changes until its acceptance tests are committed. Not enforced yet: it needs per-item branches (EPIC-0003) |
 
 "Every role" includes the orchestrator and agents with no role (`Explore`,
@@ -763,9 +781,9 @@ operator. It is not stable.
 | `codersforge lesson add [--from ID] [--tag T…] "<summary>"` | Write `lesson` with the next `LESSON-` ID. Tags are lower-case words joined by hyphens, at most 10 |
 | `codersforge show <ID>` | An item with its gates, findings, lessons and state history, or a lesson. Read-only |
 | `codersforge list [--type T] [--state S] [--epic ID] [--open]` | List items in ID order as `ID — title — state — type`; `--open` keeps items not in a terminal state or `ABANDONED`. Read-only; served from `.index.sqlite`, which is rebuilt first whenever the log has changed |
-| `codersforge ledger [--check]` | Regenerate `LEDGER.md` (needs you, in progress, planned, parked, done, abandoned) and `lessons/LESSONS.md` from the log. `--check` regenerates them in memory and exits 2 (`ledger_stale`) if either file differs, hand edits included; it is read-only |
-| `codersforge reindex` | Rebuild `.index.sqlite`, rewrite any front-matter `state` or `title` that disagrees with the log, and recreate missing item files from the log |
-| `codersforge archive <ID>` | Roll up a closed item (§6.4) |
+| `codersforge ledger [--check]` | Regenerate `LEDGER.md` (needs you, in progress, planned, parked, done, abandoned, and a count of archived items) and `lessons/LESSONS.md` from the log. `--check` regenerates them in memory and exits 2 (`ledger_stale`) if either file differs, hand edits included; it is read-only |
+| `codersforge reindex` | Rebuild `.index.sqlite`, rewrite any front-matter `state` or `title` that disagrees with the log, and recreate missing item files from the log. Archive rollups are only checked: exit 5 (`archive_damaged`) if one is missing or altered |
+| `codersforge archive <ID>` | Roll up a closed item into `archive/<ID>.md` and remove its folder (§6.4). Orchestrator, Presenter or operator |
 | `codersforge migrate` | Upgrade schema versions |
 | `codersforge verify` | Validate `config.yaml` and check the event log's hash chain; exit 5 (`chain_broken`) at the first broken link |
 | `codersforge backup [--to PATH]` | Write an encrypted, timestamped archive of `.codersforge/` |

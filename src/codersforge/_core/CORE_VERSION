@@ -1,19 +1,20 @@
 {
   "core": "pluginforge",
-  "version": "0.11.0",
-  "source_commit": "8aee971c08cb6a43520b370e82601ce8eac52117",
+  "version": "0.12.0",
+  "source_commit": "a87454689f5bfd68357bff78d8ca93e92be87d41",
   "files": {
-    "__init__.py": "3758f61e47e740945e31c7676a9cbb4770226fef3a0f356610a6c2b92df4d497",
+    "__init__.py": "d834c190704461ccd177948d8bb8a39644d86fd010d0c151bfa0d9f21c6b959e",
+    "archive.py": "1508ad011624cb122b4618f9e9d65aafbf4b70e58c29d5c441c46f3ca4caa213",
     "config.py": "3b959d4be94f3ccba091d0a68e6cbd2de353e6d423e52e01ebb291401c6dc4b0",
-    "domain.py": "94b4a169fd6d7738255cec7d44f5d778b05d74e8101529000b3e0628d1628bbd",
+    "domain.py": "c21b34a94c2d2462dcc968a7b5f360757e279f4661ddaf73eedc629513b8407c",
     "errors.py": "756ef768fbbbc160915e7cb56989d78016c240d0d495e6c29ec62126a85b1b6e",
     "events.py": "2dbffea8d68839ebc1a5dacd1a85f32c08a2a3bdec23a1479228e8b095545b97",
     "findings.py": "2abf2030ae34c0e0b7813a693f88ab75002623d3586b2642692edbd15e91dccc",
-    "gates.py": "4953ccef528844a541d8d61471eb0336192dd166f2a70abefb3b68d49241d4a9",
+    "gates.py": "dd26b2f2a453d0f3809407012fcfa435c9cace289b23fd2be545408f8fce17a1",
     "identity.py": "cf638dfd5414323fd91fd6257378f0ddc4616a01e1bb5e9a464b9106a00b7085",
-    "index.py": "cc527f061307bc6fb1beeee7f7a7f52dc50b573c39463283c82caf02165bbfdc",
-    "items.py": "b10da4168df7ee585a33acf8fe095931baa9d4379c6d4fa6419ce7333d024c0c",
-    "ledger.py": "43b8b3aeb97cc140dcc136c1b4d2a11b015331b225ba428e4d381d4b6c31c082",
+    "index.py": "7cc4a39d60226d08181a1d1011b183d59afd7f0777d5b8b838e12b79e29d5d8f",
+    "items.py": "6ab67bedb6b95001d1db852fc8cebed8c7e117ced880ca4e06c2fed5db8b6989",
+    "ledger.py": "d14e8e9ff38bcd00ce2a352dca492a9911e03d2ed30f634e44e4a91e8b1a6bca",
     "lessons.py": "40507b6800465df1e305ce24c334fa4669e190e85369b2d7e954a2993f5f80d2",
     "messages.py": "c79fbcfa7d0233d26cf7a49a12a3ec4e39cc4cbb47bab13371c080fe71fac511",
     "output.py": "59322b0ba6ac6a0033b3b3b4bce76b070e4cdbe2a72e38408e3bf0be864482d9",
@@ -23,6 +24,6 @@
     "ulid.py": "451f84887657e805697ff3c8c8046fdfa7dcf5367f600468f7109c1ce1dfa8f6",
     "views.py": "76c6c564b2db66efc760239bf4b8180619d203b94ee9d306e4a5b3f47ec41928",
     "walls.py": "efd23dece5d7faf7a10dbb1ec0fb15ab14e47202de3a7a1175fc0960b7879cfa",
-    "workflow.py": "54f35dce516fe99495a3705649540c7b75948b20ae9e733994aeaebd164a8979"
+    "workflow.py": "c4747bfdf2c36bc1796acbc0678f278ee1db6c6db3132131e00448febf3a76a8"
   }
 }
