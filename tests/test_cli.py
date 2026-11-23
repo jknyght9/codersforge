@@ -175,6 +175,7 @@ IMPLEMENTED = {
     "msg send",
     "msg state",
     "archive",
+    "migrate",
 }
 
 

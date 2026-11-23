@@ -76,6 +76,13 @@ All notable changes to this project are documented here. The format follows
   gates, findings, lessons and files, records the rollup's SHA-256, and removes
   the folder. Archived items are frozen, `reindex` reports a missing or altered
   rollup (exit 5) instead of rewriting it, and the ledger counts archived items.
+- `codersforge migrate [--check]` (FEAT-0014 — Migrations): older events,
+  item front-matter and `config.yaml` are upgraded as they are read and
+  rewritten once by `migrate`, operator only, after copying the originals into
+  `migrations/<UTC time>/`. The log keeps its event IDs and timestamps, gets a
+  fresh hash chain, and ends with a `migrated` event naming the backup and the
+  old log's last hash. Nothing needs migrating yet; `--check` exits 2 when
+  something does.
 - Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
   manifest and a test that fails if the vendored files are edited in place.
 

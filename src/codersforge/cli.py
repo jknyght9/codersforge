@@ -33,6 +33,7 @@ from codersforge._core.messages import KINDS as MSG_KINDS
 from codersforge._core.messages import PRIORITIES as MSG_PRIORITIES
 from codersforge._core.messages import STATES as MSG_STATES
 from codersforge._core.messages import Messages
+from codersforge._core.migrate import Migrator, Plan
 from codersforge._core.output import Output
 from codersforge._core.paths import Layout, find_root
 from codersforge._core.views import describe_item
@@ -169,6 +170,10 @@ def _build_ledger(p: argparse.ArgumentParser) -> None:
     p.add_argument("--check", action="store_true", help="fail if LEDGER.md is stale")
 
 
+def _build_migrate(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--check", action="store_true", help="only report what is out of date")
+
+
 def _build_backup(p: argparse.ArgumentParser) -> None:
     p.add_argument("--to", metavar="PATH")
 
@@ -190,7 +195,7 @@ COMMANDS: tuple[tuple[str, str, Builder, str], ...] = (
     ("reindex", "rebuild the index from the event log", _no_args, "FEAT-0010"),
     ("archive", "roll up a closed item", _id, "FEAT-0012"),
     ("verify", "check the event log's hash chain", _no_args, "FEAT-0002"),
-    ("migrate", "upgrade schema versions", _no_args, "FEAT-0014"),
+    ("migrate", "upgrade schema versions", _build_migrate, "FEAT-0014"),
     ("backup", "write an encrypted archive of .codersforge/", _build_backup, "FEAT-0015"),
     ("restore", "restore an archive and verify it", _build_restore, "FEAT-0015"),
 )
@@ -344,7 +349,7 @@ class Context:
 
 def needs_identity(args: argparse.Namespace) -> bool:
     """Whether a parsed command must run under a pinned role."""
-    if args.command_name == "ledger":
+    if args.command_name in {"ledger", "migrate"}:
         return not args.check
     return args.command_name not in NO_IDENTITY
 
@@ -694,6 +699,42 @@ def _cmd_ledger(ctx: Context) -> None:
     ctx.out.result({"changed": changed}, message)
 
 
+def _describe_plan(plan: Plan) -> str:
+    parts = []
+    if plan.events:
+        parts.append(f"{plan.events} event{'s' if plan.events != 1 else ''}")
+    if plan.items:
+        ids = ", ".join(i for i, _ in plan.items)
+        parts.append(f"{len(plan.items)} item file{'s' if len(plan.items) != 1 else ''} ({ids})")
+    if plan.config:
+        parts.append("config.yaml")
+    return ", ".join(parts)
+
+
+def _cmd_migrate(ctx: Context) -> None:
+    layout, config = _layout_and_config(ctx)
+    migrator = Migrator(layout, DOMAIN, ctx.identity, config)
+    if ctx.args.check:
+        plan = migrator.plan()
+        if not plan.empty:
+            raise ForgeError(
+                ExitCode.REFUSED,
+                "migration_needed",
+                f"older than this release: {_describe_plan(plan)}; "
+                f"run `{DOMAIN.name} migrate` as the operator",
+            )
+        ctx.out.result(plan.as_dict(), "Nothing to migrate: every record is current")
+        return
+    done = migrator.run()
+    if done.backup is None:
+        ctx.out.result(done.as_dict(), "Nothing to migrate: every record is current")
+        return
+    ctx.out.result(
+        done.as_dict(),
+        f"Migrated {_describe_plan(done.plan)}. Originals are in {DOMAIN.state_dir}/{done.backup}/",
+    )
+
+
 def _cmd_hook_lane_guard(_: Context) -> None:
     response = run_hook(DOMAIN, sys.stdin.read(), lane_guard_hook)
     if response:
@@ -725,6 +766,7 @@ HANDLERS: dict[str, Callable[[Context], None]] = {
     "list": _cmd_list,
     "reindex": _cmd_reindex,
     "ledger": _cmd_ledger,
+    "migrate": _cmd_migrate,
     "msg send": _cmd_msg_send,
     "msg state": _cmd_msg_state,
     "hook identity": _cmd_hook_identity,

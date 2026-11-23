@@ -38,6 +38,10 @@ Anything not here is an internal detail and may change without notice.
   fields.
 - Removing a field, changing its meaning, or adding a required field increments
   the version. `codersforge migrate` upgrades older data.
+- Older records are upgraded as they are read, so a project keeps working before
+  it is migrated. A record older than any known migration is exit 5
+  (`migration_missing`); a record newer than this release is exit 5 and says to
+  upgrade.
 
 ---
 
@@ -54,6 +58,7 @@ All Codersforge state for a project lives under `.codersforge/` at the repositor
   active/<ITEM-ID>/                open items' working artifacts
     spec.md  plan.md  tasks.md  verification.md  eval-packet.md  notes/
   archive/<ID>.md                  one rolled-up file per closed item or epic
+  migrations/<UTC time>/           originals of files a migration rewrote
   lessons/LESSONS.md               GENERATED lessons by tag
   security/                        scans/, containers/, reports/
   retros/                          retrospectives
@@ -221,7 +226,7 @@ Every event has these fields:
 |---|---|---|
 | `created` | codersforge | `kind`, `path` (primary file, relative to `.codersforge/`), and the item's initial front-matter fields that are not null: `epic?`, `priority`, `severity?`, `release?`, `depends_on[]`, `rules[]`, `tags[]`, `trust` |
 | `renamed` | codersforge | `from`, `to` |
-| `state` | codersforge | `from`, `to`, `note?`, `gate?` (gate ID that authorized it) |
+| `state` | codersforge | `from`, `to`, `note?`, `gate?` (gate ID that authorized it); on archiving also `path`, `was` and `sha256` (§6.4) |
 | `assigned` | codersforge | `role`, `task?` |
 | `gate_opened` | codersforge | `gate` (ID), `kind` (§7), `summary`, `options[]`, `desk_only` (bool). The envelope has `item` unless it is a project gate |
 | `gate_ruled` | codersforge | `gate`, `ruling` (one of the kind's rulings, §7.1), `revise_target?` (`requirements` \| `implementation`), `note?`, `review_by?` (UTC date), `party?`, `channel` (`tui` \| `console` \| `claude-app` \| `slack` \| `ntfy` \| `forge`) |
@@ -239,6 +244,7 @@ Every event has these fields:
 | `agent_start` | hook | `role`, `task?` |
 | `agent_stop` | hook | `role`, `outcome` (`ok` \| `error` \| `missing_artifact`) |
 | `tool_use` | hook | `tool`, `target?`, `allowed` (bool), `reason?` |
+| `migrated` | operator | `events` (count upgraded), `items` (IDs), `config` (bool), `oldest` and `current` (versions by kind), `backup` (folder), `old_tip` (hash of the old log's last line) |
 
 Readers MUST ignore event types they do not know.
 
@@ -731,7 +737,7 @@ Enforced by `codersforge`. Any pair not listed is denied. `config.yaml` →
 |---|---|---|
 | `verifier` | verifier | Reading or writing `.codersforge/active/<ID>/notes/` while `<ID>` is in `VERIFY` (the Developer's notes). The Developer's messages never reach the Verifier (§8.3) |
 | `auditor` | every role except security-auditor | Writing `.codersforge/security/` or `.codersforge/active/SEC-*/`; `codersforge new sec`, `rename`, `assign`, `finding add` and `finding resolve` on `SEC` items |
-| `state` | every role | Reading `.codersforge/events.jsonl` (it holds every message); writing it, `.lock`, `.index.sqlite`, `LEDGER.md`, `lessons/LESSONS.md`, `archive/`, `config.yaml`, `.claude/`, `.mcp.json` or `~/.claude/` (agent definitions, settings, hooks and MCP servers change only through codersforge or an operator decision) |
+| `state` | every role | Reading `.codersforge/events.jsonl` (it holds every message) or `migrations/` (copies of it); writing it, `.lock`, `.index.sqlite`, `LEDGER.md`, `lessons/LESSONS.md`, `archive/`, `migrations/`, `config.yaml`, `.claude/`, `.mcp.json` or `~/.claude/` (agent definitions, settings, hooks and MCP servers change only through codersforge or an operator decision) |
 | `test-first` | test-engineer | The item's source changes until its acceptance tests are committed. Not enforced yet: it needs per-item branches (EPIC-0003) |
 
 "Every role" includes the orchestrator and agents with no role (`Explore`,
@@ -784,7 +790,7 @@ operator. It is not stable.
 | `codersforge ledger [--check]` | Regenerate `LEDGER.md` (needs you, in progress, planned, parked, done, abandoned, and a count of archived items) and `lessons/LESSONS.md` from the log. `--check` regenerates them in memory and exits 2 (`ledger_stale`) if either file differs, hand edits included; it is read-only |
 | `codersforge reindex` | Rebuild `.index.sqlite`, rewrite any front-matter `state` or `title` that disagrees with the log, and recreate missing item files from the log. Archive rollups are only checked: exit 5 (`archive_damaged`) if one is missing or altered |
 | `codersforge archive <ID>` | Roll up a closed item into `archive/<ID>.md` and remove its folder (§6.4). Orchestrator, Presenter or operator |
-| `codersforge migrate` | Upgrade schema versions |
+| `codersforge migrate [--check]` | Operator only. Copy every file it will change into `migrations/<UTC time>/`, rewrite older events (same IDs and timestamps, fresh hash chain), item front-matter and `config.yaml` at the current versions, and write `migrated`. Nothing older is not an error. Archive rollups are never rewritten. `--check` is read-only and exits 2 (`migration_needed`) naming what is older |
 | `codersforge verify` | Validate `config.yaml` and check the event log's hash chain; exit 5 (`chain_broken`) at the first broken link |
 | `codersforge backup [--to PATH]` | Write an encrypted, timestamped archive of `.codersforge/` |
 | `codersforge restore <ARCHIVE>` | Restore an archive and verify the event log replays |

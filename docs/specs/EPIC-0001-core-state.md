@@ -193,7 +193,11 @@ Each is expanded into a full spec when the feature starts.
 - Given an unknown key in `config.yaml`, then any command exits 5 naming the key.
 
 ### FEAT-0014 — Migrations
-- Given a synthetic v0 log, then `codersforge migrate` produces a v1 log that replays to the same states.
+- Given a synthetic v0 log, then `codersforge migrate` produces a v1 log that replays to the same states, with the same event IDs and a valid hash chain.
+- Given a synthetic v0 log, then every read command works before migrating, and `migrate --check` exits 2 with `migration_needed`.
+- Given a migration, then the originals are copied to `migrations/<UTC time>/` first and a `migrated` event records the backup and the old log's last hash.
+- Given a current project, then `migrate` changes nothing and writes no event.
+- Given a role other than the operator, then `migrate` exits 2.
 
 ### FEAT-0015 — Private state
 - Given a populated `.codersforge/`, when `codersforge backup` then `codersforge restore` run into an empty directory, then `codersforge list --json` matches the original.
