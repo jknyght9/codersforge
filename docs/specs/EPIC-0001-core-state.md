@@ -175,6 +175,8 @@ Each is expanded into a full spec when the feature starts.
 
 ### FEAT-0010 — Index and queries
 - Given any event log, then `codersforge reindex` produces an index from which `codersforge list --json` equals a direct replay of the log.
+- Given a new event after the index was built, then `codersforge list` reflects it without a manual reindex.
+- Given an item file whose front-matter `state` disagrees with the log, or that is missing, then `codersforge reindex` repairs it from the log.
 
 ### FEAT-0011 — Ledger
 - Given an unchanged log, then `codersforge ledger --check` exits 0; after a new state event, it exits 2 until `codersforge ledger` runs.

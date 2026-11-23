@@ -24,6 +24,7 @@ from codersforge._core.events import EventStore
 from codersforge._core.findings import RESOLUTIONS, Findings
 from codersforge._core.gates import CHANNELS, Gate, Gates
 from codersforge._core.identity import Identity, resolve, run_hook
+from codersforge._core.index import Index, require_type
 from codersforge._core.items import Item, Items, parse_id
 from codersforge._core.lessons import Lessons
 from codersforge._core.messages import KINDS as MSG_KINDS
@@ -182,7 +183,7 @@ COMMANDS: tuple[tuple[str, str, Builder, str], ...] = (
     ("rename", "rename an item", _build_rename, "FEAT-0004"),
     ("assign", "assign an item to a role", _build_assign, "FEAT-0004"),
     ("show", "show an item, its state, gates, findings and history", _id, "FEAT-0007"),
-    ("list", "list items", _build_list, "FEAT-0010"),
+    ("list", "list items in ID order", _build_list, "FEAT-0010"),
     ("ledger", "regenerate LEDGER.md", _build_ledger, "FEAT-0011"),
     ("reindex", "rebuild the index from the event log", _no_args, "FEAT-0010"),
     ("archive", "roll up a closed item", _id, "FEAT-0012"),
@@ -612,6 +613,38 @@ def _cmd_show(ctx: Context) -> None:
     ctx.out.result(view.as_dict(), "\n".join(lines))
 
 
+def _cmd_list(ctx: Context) -> None:
+    layout, _ = _layout_and_config(ctx)
+    require_type(DOMAIN, ctx.args.type)
+    found = Index(layout, DOMAIN).items(
+        type_name=ctx.args.type,
+        state=ctx.args.state,
+        epic=ctx.args.epic,
+        open_only=ctx.args.open,
+    )
+    dash = " \u2014 "
+    lines = [dash.join((i.id, i.title, i.state, i.type)) for i in found] or ["No items."]
+    ctx.out.result({"items": [i.as_dict() for i in found]}, "\n".join(lines))
+
+
+def _cmd_reindex(ctx: Context) -> None:
+    layout, _ = _layout_and_config(ctx)
+    index = Index(layout, DOMAIN)
+    repair = index.reindex()
+    count = len(index.items())
+    lines = [f"Rebuilt the index: {count} items."]
+    if repair.states_fixed:
+        lines.append(f"Front-matter corrected from the log: {', '.join(repair.states_fixed)}")
+    if repair.files_recreated:
+        lines.append(f"Item files recreated from the log: {', '.join(repair.files_recreated)}")
+    doc = {
+        "items": count,
+        "states_fixed": list(repair.states_fixed),
+        "files_recreated": list(repair.files_recreated),
+    }
+    ctx.out.result(doc, "\n".join(lines))
+
+
 def _cmd_hook_lane_guard(_: Context) -> None:
     response = run_hook(DOMAIN, sys.stdin.read(), lane_guard_hook)
     if response:
@@ -639,6 +672,8 @@ HANDLERS: dict[str, Callable[[Context], None]] = {
     "finding resolve": _cmd_finding_resolve,
     "lesson add": _cmd_lesson_add,
     "show": _cmd_show,
+    "list": _cmd_list,
+    "reindex": _cmd_reindex,
     "msg send": _cmd_msg_send,
     "msg state": _cmd_msg_state,
     "hook identity": _cmd_hook_identity,

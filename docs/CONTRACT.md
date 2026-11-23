@@ -713,7 +713,7 @@ Enforced by `codersforge`. Any pair not listed is denied. `config.yaml` →
 |---|---|---|
 | `verifier` | verifier | Reading or writing `.codersforge/active/<ID>/notes/` while `<ID>` is in `VERIFY` (the Developer's notes). The Developer's messages never reach the Verifier (§8.3) |
 | `auditor` | every role except security-auditor | Writing `.codersforge/security/` or `.codersforge/active/SEC-*/`; `codersforge new sec`, `rename`, `assign`, `finding add` and `finding resolve` on `SEC` items |
-| `state` | every role | Reading `.codersforge/events.jsonl` (it holds every message); writing it, `events.lock`, `config.yaml`, `.claude/`, `.mcp.json` or `~/.claude/` (agent definitions, settings, hooks and MCP servers change only through codersforge or an operator decision) |
+| `state` | every role | Reading `.codersforge/events.jsonl` (it holds every message); writing it, `.lock`, `.index.sqlite`, `config.yaml`, `.claude/`, `.mcp.json` or `~/.claude/` (agent definitions, settings, hooks and MCP servers change only through codersforge or an operator decision) |
 | `test-first` | test-engineer | The item's source changes until its acceptance tests are committed. Not enforced yet: it needs per-item branches (EPIC-0003) |
 
 "Every role" includes the orchestrator and agents with no role (`Explore`,
@@ -762,9 +762,9 @@ operator. It is not stable.
 | `codersforge msg state <MSG-ID> delivered\|acked\|snoozed [--until …]` | Write `msg_state` (§8.2) |
 | `codersforge lesson add [--from ID] [--tag T…] "<summary>"` | Write `lesson` with the next `LESSON-` ID. Tags are lower-case words joined by hyphens, at most 10 |
 | `codersforge show <ID>` | An item with its gates, findings, lessons and state history, or a lesson. Read-only |
-| `codersforge list [--type T] [--state S] [--epic ID] [--open]` | List items |
+| `codersforge list [--type T] [--state S] [--epic ID] [--open]` | List items in ID order as `ID — title — state — type`; `--open` keeps items not in a terminal state or `ABANDONED`. Read-only; served from `.index.sqlite`, which is rebuilt first whenever the log has changed |
 | `codersforge ledger [--check]` | Regenerate `LEDGER.md`; `--check` fails if it is stale |
-| `codersforge reindex` | Rebuild `.index.sqlite` and front-matter `state` from events |
+| `codersforge reindex` | Rebuild `.index.sqlite`, rewrite any front-matter `state` or `title` that disagrees with the log, and recreate missing item files from the log |
 | `codersforge archive <ID>` | Roll up a closed item (§6.4) |
 | `codersforge migrate` | Upgrade schema versions |
 | `codersforge verify` | Validate `config.yaml` and check the event log's hash chain; exit 5 (`chain_broken`) at the first broken link |

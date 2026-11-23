@@ -155,6 +155,8 @@ def test_invalid_arguments_exit_1(argv: list[str], capsys: pytest.CaptureFixture
 
 IMPLEMENTED = {
     "hook lane-guard",
+    "list",
+    "reindex",
     "init",
     "verify",
     "hook identity",
@@ -189,7 +191,7 @@ def test_unimplemented_commands_name_their_feature(
 
 
 def test_json_output_is_exactly_one_document(capsys: pytest.CaptureFixture[str]) -> None:
-    _, out, _ = run(["--json", "list"], capsys)
+    _, out, _ = run(["--json", "ledger", "--check"], capsys)
     assert len(out.strip().splitlines()) == 1
 
 
@@ -202,7 +204,7 @@ def test_global_options_after_the_command(
 
 
 def test_quiet_still_shows_errors(capsys: pytest.CaptureFixture[str]) -> None:
-    code, out, err = run(["--quiet", "list"], capsys)
+    code, out, err = run(["--quiet", "ledger", "--check"], capsys)
     assert code == 10
     assert out == ""
     assert "not_implemented" in err
@@ -313,7 +315,7 @@ def test_writing_commands_refuse_without_identity(
 
 @pytest.mark.usefixtures("no_role")
 def test_read_only_commands_need_no_identity(capsys: pytest.CaptureFixture[str]) -> None:
-    for argv in (["list"], ["ledger", "--check"]):
+    for argv in (["ledger", "--check"],):
         code, out, _ = run(["--json", *argv], capsys)
         assert code == 10, argv
         assert json.loads(out)["error"]["reason"] == "not_implemented"

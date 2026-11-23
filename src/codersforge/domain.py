@@ -145,7 +145,8 @@ WALLS = (
         read=("{state}/events.jsonl",),
         write=(
             "{state}/events.jsonl",
-            "{state}/events.lock",
+            "{state}/.lock",
+            "{state}/.index.sqlite",
             "{state}/config.yaml",
             ".claude/**",
             ".mcp.json",

@@ -61,6 +61,12 @@ All notable changes to this project are documented here. The format follows
   role reads the raw event log or writes it, `config.yaml`, `.claude/`,
   `.mcp.json` or `~/.claude/`. Every refusal is a `wall_violation` event.
   `codersforge hook lane-guard` applies the walls to Claude Code file tools.
+- `codersforge list` and `codersforge reindex` (FEAT-0010 — Index and queries):
+  `.index.sqlite` is rebuilt whenever the log has changed, and `list --json`
+  always equals a replay of the log; `reindex` repairs front-matter from the
+  log and recreates missing item files.
+- Fixed: the `state` wall protected `events.lock` instead of the real lock file
+  `.lock`; it now covers `.lock` and `.index.sqlite` too.
 - Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
   manifest and a test that fails if the vendored files are edited in place.
 
