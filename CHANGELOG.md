@@ -83,6 +83,13 @@ All notable changes to this project are documented here. The format follows
   fresh hash chain, and ends with a `migrated` event naming the backup and the
   old log's last hash. Nothing needs migrating yet; `--check` exits 2 when
   something does.
+- Private state (FEAT-0015): `codersforge init` makes `.codersforge/` a git
+  repository of its own. `codersforge backup` streams it through age into an
+  encrypted archive outside the project (no unencrypted copy on disk), and
+  `codersforge restore` verifies every file and the hash chain before moving it
+  into place, never over an existing `.codersforge/`. Both are operator-only.
+  `config.yaml` gains `backup.recipients` and `backup.dir`. Roles cannot read
+  or write `.codersforge/.git/`.
 - Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
   manifest and a test that fails if the vendored files are edited in place.
 

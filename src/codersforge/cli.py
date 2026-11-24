@@ -19,6 +19,7 @@ from typing import Any, NoReturn
 
 from codersforge import __version__
 from codersforge._core.archive import Archiver
+from codersforge._core.backup import Backups
 from codersforge._core.config import init_project, load_config
 from codersforge._core.errors import ExitCode, ForgeError
 from codersforge._core.events import EventStore
@@ -175,11 +176,21 @@ def _build_migrate(p: argparse.ArgumentParser) -> None:
 
 
 def _build_backup(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--to", metavar="PATH")
+    p.add_argument("--to", metavar="DIR", help="folder outside the project (default: backup.dir)")
+    p.add_argument(
+        "--recipient",
+        action="append",
+        default=[],
+        metavar="KEY",
+        help="age or SSH public key that can decrypt it; repeatable (default: backup.recipients)",
+    )
 
 
 def _build_restore(p: argparse.ArgumentParser) -> None:
     p.add_argument("archive", metavar="ARCHIVE")
+    p.add_argument(
+        "--identity", required=True, metavar="FILE", help="age identity (private key) file"
+    )
 
 
 # (name, help, builder, feature that implements it)
@@ -358,10 +369,17 @@ def _cmd_init(ctx: Context) -> None:
     args, out = ctx.args, ctx.out
     root = _root_arg(args) or Path.cwd()
     layout = init_project(root, DOMAIN, args.project)
+    repo = (layout.state / ".git").is_dir()
+    history = (
+        "It is a git repository of its own."
+        if repo
+        else "WARNING: git was not found, so it has no history; install git and run `git init` "
+        f"in {DOMAIN.state_dir}/."
+    )
     out.result(
-        {"ok": True, "root": str(layout.root), "state": str(layout.state)},
+        {"ok": True, "root": str(layout.root), "state": str(layout.state), "git": repo},
         f"Initialized {DOMAIN.state_dir}/ in {layout.root}. It is private: "
-        f"{DOMAIN.state_dir}/ is in .gitignore and is never committed.",
+        f"{DOMAIN.state_dir}/ is in .gitignore and is never committed. {history}",
     )
 
 
@@ -699,6 +717,41 @@ def _cmd_ledger(ctx: Context) -> None:
     ctx.out.result({"changed": changed}, message)
 
 
+def _cmd_backup(ctx: Context) -> None:
+    layout, config = _layout_and_config(ctx)
+    settings = config["backup"]
+    to = ctx.args.to or settings["dir"]
+    if not to:
+        raise ForgeError(
+            ExitCode.USAGE,
+            "no_backup_dir",
+            "name a folder outside the project: --to DIR, or backup.dir in config.yaml",
+        )
+    recipients = ctx.args.recipient or list(settings["recipients"])
+    made = Backups(layout, DOMAIN, ctx.who()).create(Path(to), recipients, str(config["project"]))
+    noun = "recipient" if made.recipients == 1 else "recipients"
+    message = (
+        f"Backed up {DOMAIN.state_dir}/ ({made.events} events, {made.files} files) "
+        f"\u2192 {made.path}, encrypted to {made.recipients} {noun}"
+    )
+    if not made.chain_ok:
+        message += f"\nWARNING: the event log's hash chain is broken; run `{DOMAIN.name} verify`"
+    ctx.out.result(made.as_dict(), message)
+
+
+def _cmd_restore(ctx: Context) -> None:
+    root = _root_arg(ctx.args) or Path.cwd()
+    layout = Layout.at(root, DOMAIN)
+    done = Backups(layout, DOMAIN, ctx.who()).restore(
+        Path(ctx.args.archive), Path(ctx.args.identity)
+    )
+    ctx.out.result(
+        done.as_dict(),
+        f"Restored {DOMAIN.state_dir}/ from {done.archive.name} (made {done.created}): "
+        f"{done.events} events and {done.files} files verified",
+    )
+
+
 def _describe_plan(plan: Plan) -> str:
     parts = []
     if plan.events:
@@ -767,6 +820,8 @@ HANDLERS: dict[str, Callable[[Context], None]] = {
     "reindex": _cmd_reindex,
     "ledger": _cmd_ledger,
     "migrate": _cmd_migrate,
+    "backup": _cmd_backup,
+    "restore": _cmd_restore,
     "msg send": _cmd_msg_send,
     "msg state": _cmd_msg_state,
     "hook identity": _cmd_hook_identity,

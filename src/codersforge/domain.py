@@ -142,7 +142,7 @@ WALLS = (
     Wall(
         "state",
         ("*",),
-        read=("{state}/events.jsonl", "{state}/migrations/**"),
+        read=("{state}/events.jsonl", "{state}/migrations/**", "{state}/.git/**"),
         write=(
             "{state}/events.jsonl",
             "{state}/.lock",
@@ -151,6 +151,8 @@ WALLS = (
             "{state}/lessons/LESSONS.md",
             "{state}/archive/**",
             "{state}/migrations/**",
+            "{state}/.git/**",
+            "{state}/.gitignore",
             "{state}/config.yaml",
             ".claude/**",
             ".mcp.json",

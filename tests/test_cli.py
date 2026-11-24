@@ -81,7 +81,7 @@ VALID_ARGS: dict[str, list[str]] = {
     "migrate": ["migrate"],
     "verify": ["verify"],
     "backup": ["backup"],
-    "restore": ["restore", "backup.age"],
+    "restore": ["restore", "backup.age", "--identity", "key.txt"],
     "hook identity": ["hook", "identity"],
     "hook lane-guard": ["hook", "lane-guard"],
 }
@@ -153,44 +153,21 @@ def test_invalid_arguments_exit_1(argv: list[str], capsys: pytest.CaptureFixture
     assert code == 1
 
 
-IMPLEMENTED = {
-    "hook lane-guard",
-    "ledger",
-    "list",
-    "reindex",
-    "init",
-    "verify",
-    "hook identity",
-    "new",
-    "rename",
-    "assign",
-    "move",
-    "gate open",
-    "gate rule",
-    "gate list",
-    "finding add",
-    "finding resolve",
-    "lesson add",
-    "show",
-    "msg send",
-    "msg state",
-    "archive",
-    "migrate",
-}
+def test_every_v1_command_is_implemented() -> None:
+    assert set(V1_COMMANDS) <= set(cli.HANDLERS)
 
 
-@pytest.mark.parametrize("command", [c for c in V1_COMMANDS if c not in IMPLEMENTED])
-def test_unimplemented_commands_name_their_feature(
-    command: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_a_command_without_a_handler_names_its_feature(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("CODERSFORGE_ROLE", "operator")
-    code, out, _ = run(["--json", *VALID_ARGS[command]], capsys)
-    assert code == 10
-    assert int(ExitCode.INTERNAL) == 10
+    monkeypatch.delitem(cli.HANDLERS, "backup")
+    code, out, _ = run(["--json", *VALID_ARGS["backup"]], capsys)
+    assert (code, int(ExitCode.INTERNAL)) == (10, 10)
     doc = json.loads(out)
     assert doc["error"]["reason"] == "not_implemented"
-    assert "FEAT-" in doc["error"]["detail"]
-    assert command in doc["error"]["detail"]
+    assert "FEAT-0015" in doc["error"]["detail"]
+    assert "backup" in doc["error"]["detail"]
 
 
 def test_json_output_is_exactly_one_document(capsys: pytest.CaptureFixture[str]) -> None:

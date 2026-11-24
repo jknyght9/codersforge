@@ -51,6 +51,8 @@ All Codersforge state for a project lives under `.codersforge/` at the repositor
 
 ```
 .codersforge/
+  .git/                            its own git repository (never the product's)
+  .gitignore                       keeps .lock, .index.sqlite and *.tmp out of it
   config.yaml                      project config (§11)
   events.jsonl                     append-only event log (§5)
   charter/                         PRODUCT, RULES, CONVENTIONS, DESIGN, GLOSSARY, templates/
@@ -244,6 +246,8 @@ Every event has these fields:
 | `agent_start` | hook | `role`, `task?` |
 | `agent_stop` | hook | `role`, `outcome` (`ok` \| `error` \| `missing_artifact`) |
 | `tool_use` | hook | `tool`, `target?`, `allowed` (bool), `reason?` |
+| `backed_up` | operator | `file`, `dir`, `events`, `tip`, `bytes`, `recipients` (count), `chain_ok` |
+| `restored` | operator | `archive` (file name), `created`, `events`, `tip` (as recorded in the backup) |
 | `migrated` | operator | `events` (count upgraded), `items` (IDs), `config` (bool), `oldest` and `current` (versions by kind), `backup` (folder), `old_tip` (hash of the old log's last line) |
 
 Readers MUST ignore event types they do not know.
@@ -737,7 +741,7 @@ Enforced by `codersforge`. Any pair not listed is denied. `config.yaml` →
 |---|---|---|
 | `verifier` | verifier | Reading or writing `.codersforge/active/<ID>/notes/` while `<ID>` is in `VERIFY` (the Developer's notes). The Developer's messages never reach the Verifier (§8.3) |
 | `auditor` | every role except security-auditor | Writing `.codersforge/security/` or `.codersforge/active/SEC-*/`; `codersforge new sec`, `rename`, `assign`, `finding add` and `finding resolve` on `SEC` items |
-| `state` | every role | Reading `.codersforge/events.jsonl` (it holds every message) or `migrations/` (copies of it); writing it, `.lock`, `.index.sqlite`, `LEDGER.md`, `lessons/LESSONS.md`, `archive/`, `migrations/`, `config.yaml`, `.claude/`, `.mcp.json` or `~/.claude/` (agent definitions, settings, hooks and MCP servers change only through codersforge or an operator decision) |
+| `state` | every role | Reading `.codersforge/events.jsonl` (it holds every message), `migrations/` (copies of it) or `.git/` (its history); writing it, `.lock`, `.index.sqlite`, `LEDGER.md`, `lessons/LESSONS.md`, `archive/`, `migrations/`, `.git/`, `.gitignore`, `config.yaml`, `.claude/`, `.mcp.json` or `~/.claude/` (agent definitions, settings, hooks and MCP servers change only through codersforge or an operator decision) |
 | `test-first` | test-engineer | The item's source changes until its acceptance tests are committed. Not enforced yet: it needs per-item branches (EPIC-0003) |
 
 "Every role" includes the orchestrator and agents with no role (`Explore`,
@@ -772,7 +776,7 @@ operator. It is not stable.
 
 | Command | Effect |
 |---|---|
-| `codersforge init [--project NAME]` | Create `.codersforge/` with a default `config.yaml` and an empty `events.jsonl`, and add `/.codersforge/` to `.gitignore`. The project name defaults to the directory name. Refuses (exit 2, `already_initialized`) if `.codersforge/` exists |
+| `codersforge init [--project NAME]` | Create `.codersforge/` with a default `config.yaml` and an empty `events.jsonl`, make it a git repository of its own (a warning, not an error, if git is not installed), and add `/.codersforge/` to the product's `.gitignore`. The project name defaults to the directory name. Refuses (exit 2, `already_initialized`) if `.codersforge/` exists |
 | `codersforge new <type> "<title>" [--epic ID] [--priority P] [--severity S] [--depends-on ID…]` | Allocate an ID, write `created`, create the primary file. `bug` and `sec` need `--severity`; other types refuse it. `--epic` must name an epic and `--depends-on` existing items (exit 3 if not) |
 | `codersforge move <ID> <STATE> [--note …]` | Write `state` if §6 allows it, and update the front-matter; `PARKED` and `ABANDONED` need `--note` |
 | `codersforge rename <ID> "<title>"` | Write `renamed` |
@@ -792,8 +796,8 @@ operator. It is not stable.
 | `codersforge archive <ID>` | Roll up a closed item into `archive/<ID>.md` and remove its folder (§6.4). Orchestrator, Presenter or operator |
 | `codersforge migrate [--check]` | Operator only. Copy every file it will change into `migrations/<UTC time>/`, rewrite older events (same IDs and timestamps, fresh hash chain), item front-matter and `config.yaml` at the current versions, and write `migrated`. Nothing older is not an error. Archive rollups are never rewritten. `--check` is read-only and exits 2 (`migration_needed`) naming what is older |
 | `codersforge verify` | Validate `config.yaml` and check the event log's hash chain; exit 5 (`chain_broken`) at the first broken link |
-| `codersforge backup [--to PATH]` | Write an encrypted, timestamped archive of `.codersforge/` |
-| `codersforge restore <ARCHIVE>` | Restore an archive and verify the event log replays |
+| `codersforge backup [--to DIR] [--recipient KEY…]` | Operator only. Stream `.codersforge/` (git history included; `.lock`, `.index.sqlite` and `*.tmp` left out) through age into `DIR/<project>-<UTC time>.tar.gz.age`, mode 0600, encrypted to each age or SSH public key. `DIR` defaults to `backup.dir`, keys to `backup.recipients`; `DIR` MUST be outside the project. The archive ends with `BACKUP.json` (forge, time, event count, last hash, SHA-256 of every file). Writes `backed_up`, which records whether the chain verified. Needs `age` (exit 3, `age_missing`) |
+| `codersforge restore <ARCHIVE> --identity FILE` | Operator only. Refuses if `.codersforge/` exists. Decrypts into a private folder beside it, accepting only regular files under `state/`; checks every file against `BACKUP.json` and the log's hash chain against the recorded last hash (exit 5, `backup_invalid` or `backup_unreadable`); then moves it into place, adds the `.gitignore` entry, and writes `restored` |
 | `codersforge hook identity` | PreToolUse hook entry point: hook input on stdin, Claude Code hook output (or nothing) on stdout (§9) |
 | `codersforge hook lane-guard` | PreToolUse hook entry point that applies the walls to file access (§9.1); denies when it cannot read its input |
 
@@ -852,6 +856,9 @@ forge:
   kind: none                    # none | github | forgejo
 notify:
   desk_only: []                 # added to the baseline (§7.2); entries KIND or KIND-severity
+backup:
+  recipients: []                # age (age1…) or SSH public keys that can decrypt backups
+  dir: null                     # default folder for `codersforge backup`, outside the project
 ```
 
 Unknown keys MUST be rejected by `codersforge` (typos must not be silently ignored).

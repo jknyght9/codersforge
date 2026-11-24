@@ -202,6 +202,11 @@ Each is expanded into a full spec when the feature starts.
 ### FEAT-0015 — Private state
 - Given a populated `.codersforge/`, when `codersforge backup` then `codersforge restore` run into an empty directory, then `codersforge list --json` matches the original.
 - Given a fresh repository, when `codersforge init` runs, then `.gitignore` contains `.codersforge/` and `.codersforge/` is a git repository of its own.
+- Given a backup, then the archive is age-encrypted, mode 0600, outside the project, and holds no readable item text.
+- Given a backup whose files, manifest or chain were changed, or the wrong key, then `codersforge restore` exits 5 and leaves no `.codersforge/` behind.
+- Given an archive entry outside `state/` (an absolute path, `..`, a link), then `codersforge restore` refuses it.
+- Given an existing `.codersforge/`, then `codersforge restore` exits 2.
+- Given a role other than the operator, then `backup` and `restore` exit 2.
 
 ## Open questions
 
