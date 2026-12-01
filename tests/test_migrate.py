@@ -55,7 +55,7 @@ def old_log(
         prev = line_hash(lines[-1])
     log.write_bytes(b"".join(line + b"\n" for line in lines))
     v0 = (Migration("events", 0, dict, "version number only"),)
-    monkeypatch.setattr(cli, "DOMAIN", replace(DOMAIN, migrations=v0))
+    monkeypatch.setattr(cli.APP, "domain", replace(DOMAIN, migrations=v0))
     return log
 
 

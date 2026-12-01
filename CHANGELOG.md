@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The generic commands now come from the shared core's command line, so every
+  team built on it behaves the same. Codersforge keeps its own options on `new`,
+  `list --epic`, and the fields `show` prints. A few option help texts are
+  shorter; no command, option, output or exit code changed.
+
 ## [0.0.1] - 2026-12-01
 
 First release: the core state layer (EPIC-0001). Every v1 command in CONTRACT

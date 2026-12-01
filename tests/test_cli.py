@@ -157,7 +157,7 @@ def test_every_v1_command_is_implemented() -> None:
     assert set(V1_COMMANDS) <= set(cli.HANDLERS)
 
 
-def test_a_command_without_a_handler_names_its_feature(
+def test_a_command_without_a_handler_is_an_internal_error(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("CODERSFORGE_ROLE", "operator")
@@ -166,8 +166,7 @@ def test_a_command_without_a_handler_names_its_feature(
     assert (code, int(ExitCode.INTERNAL)) == (10, 10)
     doc = json.loads(out)
     assert doc["error"]["reason"] == "not_implemented"
-    assert "FEAT-0015" in doc["error"]["detail"]
-    assert "backup" in doc["error"]["detail"]
+    assert doc["error"]["detail"] == "'backup' is not implemented in this release"
 
 
 def test_json_output_is_exactly_one_document(capsys: pytest.CaptureFixture[str]) -> None:
@@ -197,7 +196,7 @@ def test_unexpected_error_hides_traceback(
         raise RuntimeError("kaboom")
 
     monkeypatch.delenv("CODERSFORGE_DEBUG", raising=False)
-    monkeypatch.setattr(cli, "_run", boom)
+    monkeypatch.setattr(cli.APP, "run", boom)
     code, out, _ = run(["--json", "verify"], capsys)
     assert code == 10
     doc = json.loads(out)
@@ -210,7 +209,7 @@ def test_debug_mode_reraises(monkeypatch: pytest.MonkeyPatch) -> None:
         raise RuntimeError("kaboom")
 
     monkeypatch.setenv("CODERSFORGE_DEBUG", "1")
-    monkeypatch.setattr(cli, "_run", boom)
+    monkeypatch.setattr(cli.APP, "run", boom)
     with pytest.raises(RuntimeError):
         cli.main(["verify"])
 
@@ -321,7 +320,7 @@ def test_events_are_written_as_the_pinned_role(
     monkeypatch.setenv("CODERSFORGE_SESSION", "s-123")
     args = cli.build_parser().parse_args(["lesson", "add", "x"])
     assert cli.needs_identity(args)
-    ctx = cli.Context(args, Output(prog="codersforge"), resolve(DOMAIN))
+    ctx = cli.Context(cli.APP, args, Output(prog="codersforge"), resolve(DOMAIN))
     store = EventStore(Layout.at(tmp_path, DOMAIN), DOMAIN)
     event = ctx.emit(store, "lesson", {"actor": "operator", "summary": "x"})
     assert (event["actor"], event["session"]) == ("developer", "s-123")
@@ -330,7 +329,7 @@ def test_events_are_written_as_the_pinned_role(
 
 def test_emit_without_identity_is_an_internal_error(tmp_path: Path) -> None:
     args = cli.build_parser().parse_args(["verify"])
-    ctx = cli.Context(args, Output(prog="codersforge"))
+    ctx = cli.Context(cli.APP, args, Output(prog="codersforge"))
     with pytest.raises(ForgeError) as err:
         ctx.emit(EventStore(Layout.at(tmp_path, DOMAIN), DOMAIN), "lesson")
     assert err.value.code == ExitCode.INTERNAL
@@ -525,7 +524,7 @@ def test_python_dash_m_entry_point() -> None:
 def test_successful_command_exits_0(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(cli, "_run", lambda *_: None)
+    monkeypatch.setattr(cli.APP, "run", lambda *_: None)
     code, _, _ = run(["verify"], capsys)
     assert code == 0
 
