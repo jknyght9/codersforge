@@ -61,7 +61,7 @@ All Codersforge state for a project lives under `.codersforge/` at the repositor
     spec.md  plan.md  tasks.md  verification.md  eval-packet.md  notes/
   archive/<ID>.md                  one rolled-up file per closed item or epic
   migrations/<UTC time>/           originals of files a migration rewrote
-  lessons/LESSONS.md               GENERATED lessons by tag
+  insights/INSIGHTS.md               GENERATED insights by tag
   security/                        scans/, containers/, reports/
   retros/                          retrospectives
   packs/                           project-local packs (§12)
@@ -101,7 +101,7 @@ Numbers beyond 9999 use as many digits as needed (`FEAT-10000`).
 | `SEC` | Security finding |
 | `RULE` | Charter rule |
 | `ADR` | Decision record |
-| `LESSON` | Lesson |
+| `INSIGHT` | Insight |
 
 - IDs are allocated by `codersforge`, sequentially per prefix, and never reused.
 - Every item has a **title**: 1–80 characters, single line.
@@ -143,7 +143,7 @@ severity: null           # bugs and sec: critical | high | medium | low
 release: null            # optional tag
 depends_on: []           # item IDs
 rules: [RULE-0007]       # rules the Verifier must check
-tags: []                 # free-form, used to load lessons and docs
+tags: []                 # free-form, used to load insights and docs
 trust: operator          # operator | trusted | external (origin of the request)
 created: 2026-11-18      # UTC date
 ---
@@ -196,7 +196,7 @@ Every event has these fields:
 
 ```json
 {
-  "v": 1,
+  "v": 2,
   "id": "evt_01JD3Q9X7Z8M4N2P5R6S7T8V9W",
   "ts": "2026-11-18T16:04:11.523Z",
   "type": "state",
@@ -211,7 +211,7 @@ Every event has these fields:
 
 | Field | Required | Notes |
 |---|---|---|
-| `v` | yes | Event schema version. This document defines 1. |
+| `v` | yes | Event schema version. This document defines 2. Version 1 called insights lessons (`lesson`, `lesson_id`, `LESSON-`); readers upgrade such events, and `codersforge migrate` rewrites them. |
 | `id` | yes | Unique (§3.2). |
 | `ts` | yes | UTC, RFC 3339 with `Z`, millisecond precision. |
 | `type` | yes | One of §5.3. |
@@ -234,7 +234,7 @@ Every event has these fields:
 | `gate_ruled` | codersforge | `gate`, `ruling` (one of the kind's rulings, §7.1), `revise_target?` (`requirements` \| `implementation`), `note?`, `review_by?` (UTC date), `party?`, `channel` (`tui` \| `console` \| `claude-app` \| `slack` \| `ntfy` \| `forge`) |
 | `finding` | codersforge | `finding_id`, `severity`, `rule?`, `at?` (`path:line`), `summary`, `source` (`verifier` \| `security-auditor` \| `operator`) |
 | `finding_resolved` | codersforge | `finding_id`, `how` (`fixed` \| `accepted` \| `invalid`), `verified_by` |
-| `lesson` | codersforge | `lesson_id`, `from_item?`, `tags[]`, `summary` |
+| `insight` | codersforge | `insight_id`, `from_item?`, `tags[]`, `summary` |
 | `msg` | codersforge | §8 |
 | `msg_state` | codersforge | `msg_id`, `state`, `until?` (snoozed) |
 | `check_run` | codersforge | `check`, `command`, `result` (`pass` \| `fail` \| `error`), `duration_ms`, `output_path?` |
@@ -534,7 +534,7 @@ Any other state is refused (exit 2, `not_archivable`).
   only the operator archives a `SEC` item.
 - What: the item's folder (`active/<ID>/` or `epics/<ID>/`) is rolled up into
   `archive/<ID>.md` and removed. The rollup has the item's front-matter (state
-  `ARCHIVED`), its state history, gates, findings and lessons, and every file
+  `ARCHIVED`), its state history, gates, findings and insights, and every file
   from the folder in a fenced block. A link or a file that is not UTF-8 text is
   refused (exit 5, `archive_link`, `archive_binary`), never skipped.
 - Record: a `state` event to `ARCHIVED` whose `data` adds `path` (the rollup),
@@ -741,7 +741,8 @@ Enforced by `codersforge`. Any pair not listed is denied. `config.yaml` →
 |---|---|---|
 | `verifier` | verifier | Reading or writing `.codersforge/active/<ID>/notes/` while `<ID>` is in `VERIFY` (the Developer's notes). The Developer's messages never reach the Verifier (§8.3) |
 | `auditor` | every role except security-auditor | Writing `.codersforge/security/` or `.codersforge/active/SEC-*/`; `codersforge new sec`, `rename`, `assign`, `finding add` and `finding resolve` on `SEC` items |
-| `state` | every role | Reading `.codersforge/events.jsonl` (it holds every message), `migrations/` (copies of it) or `.git/` (its history); writing it, `.lock`, `.index.sqlite`, `LEDGER.md`, `lessons/LESSONS.md`, `archive/`, `migrations/`, `.git/`, `.gitignore`, `config.yaml`, `.claude/`, `.mcp.json` or `~/.claude/` (agent definitions, settings, hooks and MCP servers change only through codersforge or an operator decision) |
+| `state` | every role | Reading `.codersforge/events.jsonl` (it holds every message), `migrations/` (copies of it) or `.git/` (its history); writing it, `.lock`, `.index.sqlite`, `LEDGER.md`, `insights/INSIGHTS.md`, `archive/`, `migrations/`, `.git/`, `.gitignore`, `config.yaml`, `.claude/`, `.mcp.json` or `~/.claude/` (agent definitions, settings, hooks and MCP servers change only through codersforge or an operator decision) |
+| `team` | every agent with no Codersforge role | Reading or writing anything under `.codersforge/`. Added by the core to every team: another team's agents, and general-purpose agents such as `Explore`, stay out of Codersforge's state |
 | `test-first` | test-engineer | The item's source changes until its acceptance tests are committed. Not enforced yet: it needs per-item branches (EPIC-0003) |
 
 "Every role" includes the orchestrator and agents with no role (`Explore`,
@@ -788,13 +789,13 @@ operator. It is not stable.
 | `codersforge finding resolve <FINDING-ID> --how fixed\|accepted\|invalid` | Write `finding_resolved`, once, by the role that raised it or the operator (`verified_by`). Only the operator accepts, and Security Auditor findings are never accepted: they become `SEC` items with a risk response (§7.4) |
 | `codersforge msg send --from <role> --to <role> --kind K [--priority P] [--reply-to MSG] "<body>"` | Orchestrator only; applies §8.3, recording a denied pair as blocked (exit 2) |
 | `codersforge msg state <MSG-ID> delivered\|acked\|snoozed [--until …]` | Write `msg_state` (§8.2) |
-| `codersforge lesson add [--from ID] [--tag T…] "<summary>"` | Write `lesson` with the next `LESSON-` ID. Tags are lower-case words joined by hyphens, at most 10 |
-| `codersforge show <ID>` | An item with its gates, findings, lessons and state history, or a lesson. Read-only |
+| `codersforge insight add [--from ID] [--tag T…] "<summary>"` | Write `insight` with the next `INSIGHT-` ID. Tags are lower-case words joined by hyphens, at most 10 |
+| `codersforge show <ID>` | An item with its gates, findings, insights and state history, or an insight. Read-only |
 | `codersforge list [--type T] [--state S] [--epic ID] [--open]` | List items in ID order as `ID — title — state — type`; `--open` keeps items not in a terminal state or `ABANDONED`. Read-only; served from `.index.sqlite`, which is rebuilt first whenever the log has changed |
-| `codersforge ledger [--check]` | Regenerate `LEDGER.md` (needs you, in progress, planned, parked, done, abandoned, and a count of archived items) and `lessons/LESSONS.md` from the log. `--check` regenerates them in memory and exits 2 (`ledger_stale`) if either file differs, hand edits included; it is read-only |
+| `codersforge ledger [--check]` | Regenerate `LEDGER.md` (needs you, in progress, planned, parked, done, abandoned, and a count of archived items) and `insights/INSIGHTS.md` from the log. `--check` regenerates them in memory and exits 2 (`ledger_stale`) if either file differs, hand edits included; it is read-only |
 | `codersforge reindex` | Rebuild `.index.sqlite`, rewrite any front-matter `state` or `title` that disagrees with the log, and recreate missing item files from the log. Archive rollups are only checked: exit 5 (`archive_damaged`) if one is missing or altered |
 | `codersforge archive <ID>` | Roll up a closed item into `archive/<ID>.md` and remove its folder (§6.4). Orchestrator, Presenter or operator |
-| `codersforge migrate [--check]` | Operator only. Copy every file it will change into `migrations/<UTC time>/`, rewrite older events (same IDs and timestamps, fresh hash chain), item front-matter and `config.yaml` at the current versions, and write `migrated`. Nothing older is not an error. Archive rollups are never rewritten. `--check` is read-only and exits 2 (`migration_needed`) naming what is older |
+| `codersforge migrate [--check]` | Operator only. Copy every file it will change into `migrations/<UTC time>/`, rewrite older events (same IDs and timestamps, fresh hash chain), item front-matter and `config.yaml` at the current versions, and write `migrated`. It also backs up and removes `lessons/LESSONS.md`, which `insights/INSIGHTS.md` replaced. Nothing older is not an error. Archive rollups are never rewritten. `--check` is read-only and exits 2 (`migration_needed`) naming what is older |
 | `codersforge verify` | Validate `config.yaml` and check the event log's hash chain; exit 5 (`chain_broken`) at the first broken link |
 | `codersforge backup [--to DIR] [--recipient KEY…]` | Operator only. Stream `.codersforge/` (git history included; `.lock`, `.index.sqlite` and `*.tmp` left out) through age into `DIR/<project>-<UTC time>.tar.gz.age`, mode 0600, encrypted to each age or SSH public key. `DIR` defaults to `backup.dir`, keys to `backup.recipients`; `DIR` MUST be outside the project. The archive ends with `BACKUP.json` (forge, time, event count, last hash, SHA-256 of every file). Writes `backed_up`, which records whether the chain verified. Needs `age` (exit 3, `age_missing`) |
 | `codersforge restore <ARCHIVE> --identity FILE` | Operator only. Refuses if `.codersforge/` exists. Decrypts into a private folder beside it, accepting only regular files under `state/`; checks every file against `BACKUP.json` and the log's hash chain against the recorded last hash (exit 5, `backup_invalid` or `backup_unreadable`); then moves it into place, adds the `.gitignore` entry, and writes `restored` |

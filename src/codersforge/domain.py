@@ -148,7 +148,7 @@ WALLS = (
             "{state}/.lock",
             "{state}/.index.sqlite",
             "{state}/LEDGER.md",
-            "{state}/lessons/LESSONS.md",
+            "{state}/insights/INSIGHTS.md",
             "{state}/archive/**",
             "{state}/migrations/**",
             "{state}/.git/**",

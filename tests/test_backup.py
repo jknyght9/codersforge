@@ -99,7 +99,7 @@ def test_backup_then_restore_matches_the_original(
     run(capsys, "move", "FEAT-0002", "ABANDONED", "--note", "dropped")
     code, doc = run(capsys, "archive", "FEAT-0002")
     assert code == 0, doc
-    run(capsys, "lesson", "add", "Never log passwords", "--tag", "auth")
+    run(capsys, "insight", "add", "Never log passwords", "--tag", "auth")
     before = run(capsys, "list")[1]
     vault = tmp_path / "vault"
     vault.mkdir()
@@ -115,7 +115,7 @@ def test_backup_then_restore_matches_the_original(
     assert run(capsys, "list")[1] == before
     assert run(capsys, "verify")[0] == 0
     assert (other / ".codersforge" / "archive" / "FEAT-0002.md").is_file()
-    shown = run(capsys, "show", "LESSON-0001")[1]
+    shown = run(capsys, "show", "INSIGHT-0001")[1]
     assert shown["summary"] == "Never log passwords"
 
 

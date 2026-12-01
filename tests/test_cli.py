@@ -34,7 +34,7 @@ V1_COMMANDS = [
     "finding resolve",
     "msg send",
     "msg state",
-    "lesson add",
+    "insight add",
     "show",
     "list",
     "ledger",
@@ -72,7 +72,7 @@ VALID_ARGS: dict[str, list[str]] = {
         "question",
     ],
     "msg state": ["msg", "state", "msg_01", "acked"],
-    "lesson add": ["lesson", "add", "Pin base images by digest"],
+    "insight add": ["insight", "add", "Pin base images by digest"],
     "show": ["show", "FEAT-0001"],
     "list": ["list", "--open"],
     "ledger": ["ledger", "--check"],
@@ -318,11 +318,11 @@ def test_events_are_written_as_the_pinned_role(
     run(["init", "--root", str(tmp_path)], capsys)
     monkeypatch.setenv("CODERSFORGE_ROLE", "developer")
     monkeypatch.setenv("CODERSFORGE_SESSION", "s-123")
-    args = cli.build_parser().parse_args(["lesson", "add", "x"])
+    args = cli.build_parser().parse_args(["insight", "add", "x"])
     assert cli.needs_identity(args)
     ctx = cli.Context(cli.APP, args, Output(prog="codersforge"), resolve(DOMAIN))
     store = EventStore(Layout.at(tmp_path, DOMAIN), DOMAIN)
-    event = ctx.emit(store, "lesson", {"actor": "operator", "summary": "x"})
+    event = ctx.emit(store, "insight", {"actor": "operator", "summary": "x"})
     assert (event["actor"], event["session"]) == ("developer", "s-123")
     assert next(iter(store.events()))["actor"] == "developer"
 
@@ -331,7 +331,7 @@ def test_emit_without_identity_is_an_internal_error(tmp_path: Path) -> None:
     args = cli.build_parser().parse_args(["verify"])
     ctx = cli.Context(cli.APP, args, Output(prog="codersforge"))
     with pytest.raises(ForgeError) as err:
-        ctx.emit(EventStore(Layout.at(tmp_path, DOMAIN), DOMAIN), "lesson")
+        ctx.emit(EventStore(Layout.at(tmp_path, DOMAIN), DOMAIN), "insight")
     assert err.value.code == ExitCode.INTERNAL
 
 

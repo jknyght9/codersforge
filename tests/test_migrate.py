@@ -66,7 +66,7 @@ def test_a_current_project_has_nothing_to_migrate(
     monkeypatch.delenv("CODERSFORGE_ROLE")
     code, doc = run(capsys, "migrate", "--check")
     assert code == 0
-    assert doc["current"] == {"events": 1, "front_matter": 1, "config": 1}
+    assert doc["current"] == {"events": 2, "front_matter": 1, "config": 1}
     monkeypatch.setenv("CODERSFORGE_ROLE", "operator")
     assert cli.main(["migrate"]) == 0
     out, _ = capsys.readouterr()
@@ -88,7 +88,7 @@ def test_old_events_are_migrated(old_log: Path, capsys: pytest.CaptureFixture[st
     assert run(capsys, "verify")[0] == 0
     assert run(capsys, "migrate", "--check")[0] == 0
     events = [json.loads(line) for line in old_log.read_bytes().splitlines()]
-    assert [e["v"] for e in events] == [1, 1, 1, 1]
+    assert [e["v"] for e in events] == [2, 2, 2, 2]
     assert events[-1]["type"] == "migrated"
 
 

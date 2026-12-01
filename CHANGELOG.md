@@ -6,12 +6,31 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+**Run `codersforge migrate` once after upgrading** (as the operator). Existing
+projects keep working before you do; `codersforge migrate --check` says whether
+anything is left.
+
 ### Changed
 
+- Lessons are now **insights**: `codersforge insight add`, IDs `INSIGHT-0001`,
+  the `insight` event, and `insights/INSIGHTS.md`. The event log format is now
+  version 2. Older logs are read as before, and `codersforge migrate` rewrites
+  them (lessons become insights with the same numbers), backs up and removes
+  `lessons/LESSONS.md`, and keeps the originals in `migrations/`.
+- `codersforge show` prints an item's insights where it printed lessons, and its
+  JSON has `insights` where it had `lessons`.
 - The generic commands now come from the shared core's command line, so every
   team built on it behaves the same. Codersforge keeps its own options on `new`,
   `list --epic`, and the fields `show` prints. A few option help texts are
-  shorter; no command, option, output or exit code changed.
+  shorter; no other command, option, output or exit code changed.
+
+### Added
+
+- A wall around `.codersforge/` for agents with no Codersforge role: another
+  team's agents and general-purpose agents such as `Explore` can no longer read
+  or write Codersforge's state. Before, they could write item files directly.
+- Item types cannot be named `insight`, `lesson`, `person` or `message`, or use
+  those prefixes; the shared core reserves them.
 
 ## [0.0.1] - 2026-12-01
 

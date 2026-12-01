@@ -23,7 +23,7 @@ repository:
 - an append-only, hash-chained event log of every change, decision and message;
 - items (epics, features, bugs, chores, refactors, spikes, security findings),
   each moving through a workflow whose transitions can require a gate;
-- gates you rule on, findings, lessons, and messages between roles;
+- gates you rule on, findings, insights, and messages between roles;
 - walls that limit what each role may read and write, enforced by a Claude Code hook;
 - a generated `LEDGER.md`, archives of closed items, schema migrations, and
   age-encrypted backups with verified restores.

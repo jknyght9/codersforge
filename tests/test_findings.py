@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Findings, lessons and `codersforge show` (FEAT-0007)."""
+"""Findings, insights and `codersforge show` (FEAT-0007)."""
 
 from __future__ import annotations
 
@@ -113,19 +113,19 @@ def test_verifier_findings_are_accepted_only_by_the_operator(
     assert (code, doc["how"]) == (0, "accepted")
 
 
-def test_lessons_and_show(
+def test_insights_and_show(
     project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     as_role(monkeypatch, "developer")
     code, out = human(
-        capsys, "lesson", "add", "Never log request bodies", "--from", "FEAT-0001",
+        capsys, "insight", "add", "Never log request bodies", "--from", "FEAT-0001",
         "--tag", "auth", "--tag", "logging",
     )  # fmt: skip
-    assert (code, out) == (0, "Recorded LESSON-0001 — Never log request bodies")
-    code, out = human(capsys, "show", "LESSON-0001")
-    assert out == "LESSON-0001 — Never log request bodies [auth, logging] — from FEAT-0001"
-    code, doc = run(capsys, "show", "LESSON-0009")
-    assert (code, doc["error"]["reason"]) == (3, "lesson_not_found")
+    assert (code, out) == (0, "Recorded INSIGHT-0001 — Never log request bodies")
+    code, out = human(capsys, "show", "INSIGHT-0001")
+    assert out == "INSIGHT-0001 — Never log request bodies [auth, logging] — from FEAT-0001"
+    code, doc = run(capsys, "show", "INSIGHT-0009")
+    assert (code, doc["error"]["reason"]) == (3, "insight_not_found")
     as_role(monkeypatch, "operator")
     run(capsys, "move", "FEAT-0001", "SPEC")
     run(capsys, "gate", "open", "G1", "FEAT-0001", "--summary", "Spec ready")
@@ -136,7 +136,7 @@ def test_lessons_and_show(
     assert lines[1] == "  feature · SPEC · priority normal · assigned developer"
     assert "Gates:" in lines
     assert "  FEAT-0001:G1:1 — Spec ready — open" in lines
-    assert "  LESSON-0001 — Never log request bodies" in lines
+    assert "  INSIGHT-0001 — Never log request bodies" in lines
     assert lines[-1].endswith("operator: INTAKE → SPEC")
     code, doc = run(capsys, "show", "FEAT-0404")
     assert (code, doc["error"]["reason"]) == (3, "item_not_found")

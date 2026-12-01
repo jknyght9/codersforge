@@ -38,7 +38,7 @@ def test_check_is_current_until_a_new_state_event(
     code, doc = run(capsys, "ledger", "--check")
     assert (code, doc["error"]["reason"]) == (2, "ledger_stale")
     code, doc = run(capsys, "ledger")
-    assert (code, doc["changed"]) == (0, ["LEDGER.md", "lessons/LESSONS.md"])
+    assert (code, doc["changed"]) == (0, ["LEDGER.md", "insights/INSIGHTS.md"])
     monkeypatch.delenv("CODERSFORGE_ROLE")
     assert run(capsys, "ledger", "--check") == (0, {"stale": []})
     monkeypatch.setenv("CODERSFORGE_ROLE", "operator")
@@ -56,20 +56,20 @@ def test_the_ledger_reads_well(project: Path, capsys: pytest.CaptureFixture[str]
     run(capsys, "new", "feature", "Login", "--epic", "EPIC-0001")
     run(capsys, "move", "FEAT-0001", "SPEC")
     run(capsys, "gate", "open", "G1", "FEAT-0001", "--summary", "Spec ready")
-    run(capsys, "lesson", "add", "Never log passwords", "--from", "FEAT-0001", "--tag", "auth")
+    run(capsys, "insight", "add", "Never log passwords", "--from", "FEAT-0001", "--tag", "auth")
     run(capsys, "ledger")
     ledger = (project / ".codersforge" / "LEDGER.md").read_text()
     assert ledger.startswith("# Codersforge ledger — demo\n")
     assert "- FEAT-0001:G1:1 — Spec ready — on FEAT-0001 — Login" in ledger
     assert "| FEAT-0001 | Login | feature | SPEC | EPIC-0001 |  |" in ledger
-    lessons = (project / ".codersforge" / "lessons" / "LESSONS.md").read_text()
-    assert "- **auth**: LESSON-0001" in lessons
+    insights = (project / ".codersforge" / "insights" / "INSIGHTS.md").read_text()
+    assert "- **auth**: INSIGHT-0001" in insights
 
 
 def test_roles_cannot_edit_the_generated_files(
     project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    for path in (".codersforge/LEDGER.md", ".codersforge/lessons/LESSONS.md"):
+    for path in (".codersforge/LEDGER.md", ".codersforge/insights/INSIGHTS.md"):
         doc = {
             "session_id": "s",
             "cwd": str(project),

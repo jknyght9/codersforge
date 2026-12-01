@@ -112,7 +112,7 @@ feature's `tasks.md`.
 | Security finding | `SEC-` | Raised by the Security Auditor; the operator chooses a NIST SP 800-39 risk response (accept, avoid, mitigate, share, transfer); never parked or abandoned | Remediation PR with residual-risk acceptance, a dated acceptance, share or transfer, or a recorded "not a risk" assessment |
 
 Other identifiers: `RULE-` (charter rules), `ADR-` (decision records),
-`LESSON-` (learning ledger), `GATE` events reference the item they gate.
+`INSIGHT-` (learning ledger), `GATE` events reference the item they gate.
 
 **ID scheme:** flat, global, zero-padded per prefix (`FEAT-0123`), assigned by
 `codersforge` and never reused. Items can move between epics without renaming. Every ID
@@ -142,7 +142,7 @@ drafted by `/codersforge:onboard` for an existing codebase (§17).
 - Rationale: localStorage/sessionStorage are readable by any injected script.
 - Applies to: frontend
 - Enforcement: lint (eslint-plugin-no-secrets + custom rule), verifier checklist
-- Added: 2026-11-17 (operator) · Source: LESSON-0012 — Token persisted in localStorage
+- Added: 2026-11-17 (operator) · Source: INSIGHT-0012 — Token persisted in localStorage
 ```
 
 **Precedence when sources conflict:** RULES > PRODUCT/DESIGN > CONVENTIONS > item spec.
@@ -170,9 +170,9 @@ paths and context manifests.
 | **Product Analyst** | Epic briefs and feature specs with numbered acceptance criteria (Given/When/Then), non-goals, open questions | Charter, epic, intake request, glossary | `epic.md`, `spec.md` | Source |
 | **Architect** | Plan, ordered tasks, interfaces, test strategy, ADRs, epic feature map | Charter, capability docs, ADRs, spec | `plan.md`, `tasks.md`, `docs/adr/` | Source (read-only) |
 | **Test Engineer** | ≥1 failing acceptance test per criterion, written blind to implementation | Spec, conventions, test templates, test data | `tests/acceptance/**`, `tests/e2e/**` | Source |
-| **Developer** | Implement tasks on the feature branch, unit tests, all checks green | Spec, plan, current task, conventions, templates, relevant capability docs, relevant lessons | `src/**`, `tests/unit/**`, commits on feature branch | Acceptance/e2e tests, charter, push, merge, main |
+| **Developer** | Implement tasks on the feature branch, unit tests, all checks green | Spec, plan, current task, conventions, templates, relevant capability docs, relevant insights | `src/**`, `tests/unit/**`, commits on feature branch | Acceptance/e2e tests, charter, push, merge, main |
 | **Verifier** | Per-criterion pass/fail with evidence; correctness, security and rule-compliance review of the diff | Spec, diff, test/check output, applicable RULEs | `verification.md` | Any source or test (read + run only) |
-| **Data Analyst** | Data contracts (schemas, models, migrations) review; realistic test/seed data; process metrics, retrospectives, lesson-promotion proposals | Spec/plan (when data is touched), event log, lessons | `tests/fixtures/**`, `docs/data/**`, `.codersforge/retros/**`, lesson proposals | Source logic |
+| **Data Analyst** | Data contracts (schemas, models, migrations) review; realistic test/seed data; process metrics, retrospectives, insight-promotion proposals | Spec/plan (when data is touched), event log, insights | `tests/fixtures/**`, `docs/data/**`, `.codersforge/retros/**`, insight proposals | Source logic |
 | **Tech Writer** | Capability docs, user docs, changelog updated from spec + diff | Spec, diff, existing docs | `docs/**` (not `docs/adr`), `CHANGELOG.md` | Source, tests |
 | **Presenter** | Evaluation packet; archive rollup on close; draft PR | All item artifacts, metrics | `eval-packet.md`, archive file, PR (draft) | Merge |
 | **Security Auditor** (CISO function) | Scheduled and event-driven review of the whole codebase and dependencies; triage scanner output; create `SEC-` findings and remediation items; re-verify fixes; propose security rules | Whole repo (read-only), scanner results, SBOM, advisories, RULEs, threat model | `.codersforge/security/**`, `SEC-` findings and items via `codersforge` | Any source, test or charter file; closing its own findings without re-verification |
@@ -342,7 +342,7 @@ Set per project; overridable per item.
     spec.md  plan.md  tasks.md  verification.md  eval-packet.md  notes/
   archive/FEAT-0123.md        one rolled-up record per closed item
   archive/EPIC-0007.md
-  lessons/LESSONS.md          learning ledger (§9)
+  insights/INSIGHTS.md          learning ledger (§9)
   retros/                     Data Analyst retrospectives
   LEDGER.md                   GENERATED — planned / in progress / done
   .index.sqlite               GENERATED cache, rebuilt from events
@@ -363,7 +363,7 @@ See §8.7 for backups.
 ```
 
 Event types: `created`, `state`, `assigned`, `gate_opened`, `gate_ruled`,
-`finding`, `lesson`, `check_run`, `agent_start`, `agent_stop`, `tool_use`,
+`finding`, `insight`, `check_run`, `agent_start`, `agent_stop`, `tool_use`,
 `commit`, `pr`, `sync`, `budget`. Every event carries `item` **and** `title`, so
 any consumer can render `ID — title` without a lookup.
 
@@ -398,7 +398,7 @@ codersforge move FEAT-0123 VERIFY            # validates the transition table
 codersforge gate open FEAT-0123 G2
 codersforge gate rule FEAT-0123 G2 accept --note "…"
 codersforge finding add FEAT-0123 --severity high --rule RULE-0007 --at src/ui/panel.tsx:88 "…"
-codersforge lesson add --from FEAT-0123 "…"
+codersforge insight add --from FEAT-0123 "…"
 codersforge show FEAT-0123                   # ID — title — path, state, history
 codersforge ledger                           # regenerate LEDGER.md
 codersforge reindex                          # rebuild .index.sqlite from events
@@ -639,19 +639,19 @@ orchestrator and logged.
 The model does not learn between sessions. The **system** does:
 
 1. **Capture.** Every G2 revision note and every verifier finding becomes a
-   `LESSON-` record: what happened, where (paths, components, tags), why it was
+   `INSIGHT-` record: what happened, where (paths, components, tags), why it was
    wrong, source item.
-2. **Recur / flag.** When a lesson's pattern recurs (Data Analyst detects it in
+2. **Recur / flag.** When an insight's pattern recurs (Data Analyst detects it in
    the event log) or the operator flags it, it becomes a **proposal**: a new or
    changed RULE or CONVENTION.
 3. **Approve.** Proposals go through the CHARTER gate. Nothing is promoted
    automatically.
 4. **Enforce.** Each approved rule records its enforcement. Where possible that is
    a lint rule, test or hook — not just text.
-5. **Load.** Lessons and rules are tagged by area/component; context manifests
+5. **Load.** Insights and rules are tagged by area/component; context manifests
    load the relevant ones into each role for each item.
-6. **Measure.** Metric "repeat findings" (same lesson recurring after promotion).
-   A promoted lesson that keeps recurring is escalated as not working.
+6. **Measure.** Metric "repeat findings" (same insight recurring after promotion).
+   A promoted insight that keeps recurring is escalated as not working.
 
 ---
 
@@ -1465,7 +1465,7 @@ codersforge/
     agents/        product-analyst.md architect.md test-engineer.md developer.md
                    verifier.md data-analyst.md tech-writer.md presenter.md security-auditor.md
     commands/      one file per /codersforge:* command (§5A)
-    skills/        spec-writing acceptance-criteria adr eval-packet lesson-capture
+    skills/        spec-writing acceptance-criteria adr eval-packet insight-capture
     hooks/         identity lane-guard git-guard secret-guard dep-guard
                    container-guard event-tap artifact-check
     templates/     item and charter templates
@@ -1490,7 +1490,7 @@ codersforge/
 | EPIC-0004 — TUI v1 | Chrome, Home, Items, ID jump, gate rulings |
 | EPIC-0005 — Charter, onboarding and packs | `/charter`, `/onboard`, templates, pack format and loader, PACK/MCP gates, first packs |
 | EPIC-0006 — Sample repo validation | Independent fixture app + end-to-end harness |
-| EPIC-0007 — Learning loop and metrics | Lessons, promotion proposals, Data Analyst retros, Metrics screen |
+| EPIC-0007 — Learning loop and metrics | Insights, promotion proposals, Data Analyst retros, Metrics screen |
 | EPIC-0008 — Epics and other item types | Epic workflow, bug/chore/refactor/spike pipelines, parallel worktrees |
 | EPIC-0009 — Forge adapters | GitHub and Forgejo, sanitize filter |
 | EPIC-0010 — Importers | `codersforge import` adapters (forge issues, markdown ledgers), validation |

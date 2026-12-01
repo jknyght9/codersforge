@@ -125,7 +125,9 @@ def test_state_and_agent_files_are_protected_from_every_role(
 ) -> None:
     decision = lane_guard(capsys, monkeypatch, project, agent_type, tool, **tool_input)
     assert decision["permissionDecision"] == "deny"
-    assert "wall state" in decision["permissionDecisionReason"]
+    inside = ".codersforge/" in json.dumps(tool_input)
+    wall = "wall team" if agent_type == "Explore" and inside else "wall state"
+    assert wall in decision["permissionDecisionReason"]
 
 
 def test_only_the_auditor_records_security_findings(
@@ -171,3 +173,33 @@ def test_ordinary_work_passes(
     ):
         assert lane_guard(capsys, monkeypatch, project, "developer", tool, **tool_input) is None
     assert violations(project) == []
+
+
+@pytest.mark.parametrize("agent_type", ["courseforge:lesson-developer", "Explore"])
+@pytest.mark.parametrize(
+    ("tool", "path"),
+    [("Read", ".codersforge/active/FEAT-0001/spec.md"), ("Write", ".codersforge/active/x.md")],
+)
+def test_agents_from_outside_the_team_stay_out_of_its_state(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    agent_type: str,
+    tool: str,
+    path: str,
+) -> None:
+    cli.main(["--quiet", "init", "--root", str(tmp_path)])
+    capsys.readouterr()
+    doc = {
+        "session_id": "s",
+        "cwd": str(tmp_path),
+        "agent_type": agent_type,
+        "tool_name": tool,
+        "tool_input": {"file_path": path},
+    }
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(doc)))
+    assert cli.main(["hook", "lane-guard"]) == 0
+    decision = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert decision["permissionDecision"] == "deny"
+    assert "wall team" in decision["permissionDecisionReason"]
+    assert "belongs to Codersforge's own roles" in decision["permissionDecisionReason"]

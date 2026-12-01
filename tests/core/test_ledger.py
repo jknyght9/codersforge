@@ -9,9 +9,9 @@ import pytest
 from codersforge._core.domain import Domain
 from codersforge._core.gates import Gates
 from codersforge._core.identity import Identity
+from codersforge._core.insights import Insights
 from codersforge._core.items import Items
-from codersforge._core.ledger import LEDGER_FILE, LESSONS_FILE, Ledger
-from codersforge._core.lessons import Lessons
+from codersforge._core.ledger import INSIGHTS_FILE, LEDGER_FILE, Ledger
 from codersforge._core.paths import Layout
 
 OP = Identity("operator", "console")
@@ -37,7 +37,7 @@ def test_an_empty_project(ledger: Ledger, items: Items) -> None:
     assert text[LEDGER_FILE].startswith("# Testforge ledger — demo\n")
     assert "## Needs you (0)\n\nNothing is waiting for a decision." in text[LEDGER_FILE]
     assert "## In progress (0)\n\nNone." in text[LEDGER_FILE]
-    assert text[LESSONS_FILE].endswith("No lessons yet.\n")
+    assert text[INSIGHTS_FILE].endswith("No insights yet.\n")
 
 
 def test_sections(ledger: Ledger, items: Items, layout: Layout, domain: Domain) -> None:
@@ -69,22 +69,22 @@ def test_sections(ledger: Ledger, items: Items, layout: Layout, domain: Domain) 
     assert f"| {building.id} | Building | widget | BUILD |  | developer |" in text
 
 
-def test_lessons_by_tag(ledger: Ledger, items: Items, layout: Layout, domain: Domain) -> None:
+def test_insights_by_tag(ledger: Ledger, items: Items, layout: Layout, domain: Domain) -> None:
     widget = items.create("widget", "W", {})
-    lessons = Lessons(layout, domain, Identity("developer", "s"))
-    lessons.add("Mask secrets", from_item=widget.id, tags=["logging", "security"])
-    lessons.add("Pin images", tags=["containers"])
-    text = ledger.render(events(items))[LESSONS_FILE]
-    assert f"| LESSON-0001 | Mask secrets | logging, security | {widget.id} | developer |" in text
-    assert "- **logging**: LESSON-0001" in text
-    assert "- **containers**: LESSON-0002" in text
+    insights = Insights(layout, domain, Identity("developer", "s"))
+    insights.add("Mask secrets", from_item=widget.id, tags=["logging", "security"])
+    insights.add("Pin images", tags=["containers"])
+    text = ledger.render(events(items))[INSIGHTS_FILE]
+    assert f"| INSIGHT-0001 | Mask secrets | logging, security | {widget.id} | developer |" in text
+    assert "- **logging**: INSIGHT-0001" in text
+    assert "- **containers**: INSIGHT-0002" in text
 
 
 def test_write_and_check(ledger: Ledger, items: Items, layout: Layout) -> None:
     widget = items.create("widget", "W", {})
-    assert ledger.stale(events(items)) == [LEDGER_FILE, LESSONS_FILE]
-    assert ledger.write(events(items)) == [LEDGER_FILE, LESSONS_FILE]
-    assert (layout.state / LESSONS_FILE).is_file()
+    assert ledger.stale(events(items)) == [LEDGER_FILE, INSIGHTS_FILE]
+    assert ledger.write(events(items)) == [LEDGER_FILE, INSIGHTS_FILE]
+    assert (layout.state / INSIGHTS_FILE).is_file()
     assert ledger.stale(events(items)) == []
     assert ledger.write(events(items)) == []
     items.move(widget.id, "BUILD")
