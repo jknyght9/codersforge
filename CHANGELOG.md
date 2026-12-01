@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.0.1] - 2026-11-23
+## [0.0.1] - 2026-12-01
 
 First release: the core state layer (EPIC-0001). Every v1 command in CONTRACT
 §10.2 is implemented. The agents, packs and TUI come in later releases.
