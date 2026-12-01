@@ -1,4 +1,4 @@
-# Vendored from pluginforge. Do not edit here; change pluginforge and re-vendor.
+# Vendored from teaimforge. Do not edit here; change teaimforge and re-vendor.
 # SPDX-License-Identifier: Apache-2.0
 """Archive: roll a closed item up into one file, and keep it frozen."""
 

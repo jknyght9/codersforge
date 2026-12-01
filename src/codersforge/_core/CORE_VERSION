@@ -1,9 +1,9 @@
 {
-  "core": "pluginforge",
-  "version": "0.14.0",
-  "source_commit": "bce8b649c8b0b3edbbb461d31710ccc993ed419e",
+  "core": "teaimforge",
+  "version": "0.15.0",
+  "source_commit": "9e0aa5612e0c296f5c7277ba108476d4787945dd",
   "files": {
-    "__init__.py": "42f3b1db4261e0f86c10e3732f03c3e517ebf1a939c17b8af047a424a890e3d6",
+    "__init__.py": "9629acd8d02634ddcbaf2fa09367c3a8e5d3360eeff79f2237eff5d393cf7549",
     "archive.py": "3855889a0a362694f5a7b311e49b6378eee244d37dbf485523dfb9ef817c1b09",
     "backup.py": "75b1a5e9c13516fe7f2c244271785eb4d27582d5f317439ef4294ade1fcbe4f0",
     "config.py": "e433d11c3fc42e5751030ef87cbd729b5369b547b02d5dba7e1c8fbccec38d6b",
@@ -19,7 +19,7 @@
     "lessons.py": "40507b6800465df1e305ce24c334fa4669e190e85369b2d7e954a2993f5f80d2",
     "messages.py": "c79fbcfa7d0233d26cf7a49a12a3ec4e39cc4cbb47bab13371c080fe71fac511",
     "migrate.py": "38412c5ff67e5cb083afae110d9b1ee079308762f6d4d422f34eff546e492fe2",
-    "output.py": "59322b0ba6ac6a0033b3b3b4bce76b070e4cdbe2a72e38408e3bf0be864482d9",
+    "output.py": "94d7a327aa39ba0bbfdc91e0b0e3eaf3c61c8a11b08f94c9d50f00b31dcc573d",
     "paths.py": "6be3d38850ca159483ad46fc6859a64070a8e2d0bfadac11c34a86193847d6dc",
     "py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "schema.py": "39edbd153f2657c5a19f707e8dc99c8e13e9cb1acfe154d4cc0b99eac747393e",

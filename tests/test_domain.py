@@ -44,10 +44,10 @@ def test_mcp_servers_are_validated() -> None:
 
 def test_vendored_core_matches_its_manifest() -> None:
     manifest = json.loads((CORE_DIR / "CORE_VERSION").read_text())
-    assert manifest["core"] == "pluginforge"
+    assert manifest["core"] == "teaimforge"
     for name, digest in manifest["files"].items():
         assert hashlib.sha256((CORE_DIR / name).read_bytes()).hexdigest() == digest, (
-            f"_core/{name} was edited; change pluginforge and re-vendor instead"
+            f"_core/{name} was edited; change teaimforge and re-vendor instead"
         )
     vendored = {p.name for p in CORE_DIR.iterdir() if p.suffix in {".py", ".typed"}}
     assert vendored == set(manifest["files"])

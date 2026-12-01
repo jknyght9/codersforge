@@ -2,7 +2,7 @@
 """The ``codersforge`` command line (CONTRACT §10).
 
 Every v1 command is registered here with its arguments. The shared core
-(``codersforge._core``, vendored from Pluginforge) supplies errors, output,
+(``codersforge._core``, vendored from teaimforge) supplies errors, output,
 config and the event log. Commands whose feature has not landed yet exit with
 code 10 and name the feature that implements them.
 """

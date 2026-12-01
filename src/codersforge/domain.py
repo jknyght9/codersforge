@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Codersforge as a Pluginforge domain: its name, state folder and config keys."""
+"""Codersforge as a teaimforge team: its name, state folder and config keys."""
 
 from __future__ import annotations
 
