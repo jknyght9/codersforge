@@ -6,8 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.0.1] - 2026-11-23
+
+First release: the core state layer (EPIC-0001). Every v1 command in CONTRACT
+§10.2 is implemented. The agents, packs and TUI come in later releases.
+
 ### Added
 
+- The `codersforge` command line, exit codes and the `--json` error envelope
+  (CONTRACT §10.3).
 - `codersforge init [--project NAME]`: creates `.codersforge/` (mode 0700) with
   a default `config.yaml` and an empty event log, and adds it to `.gitignore`
   (FEAT-0013 — Config).
@@ -92,19 +99,6 @@ All notable changes to this project are documented here. The format follows
   or write `.codersforge/.git/`.
 - Shared core vendored at `src/codersforge/_core/`, with a `CORE_VERSION`
   manifest and a test that fails if the vendored files are edited in place.
-
-### Changed
-
-- `pyyaml` is now a runtime dependency.
-
-## [0.0.1] - 2026-11-18
-
-### Added
-
-- Package scaffold and the `codersforge` command line with every v1 command
-  from CONTRACT §10.2 registered. Commands report which feature implements
-  them and exit with code 10 until that feature lands.
-- Exit codes and the `--json` error envelope (CONTRACT §10.3).
-- CI (lint, types, tests on Linux and macOS, Python 3.11–3.13; Bandit,
-  pip-audit, gitleaks) and a release workflow using PyPI trusted publishing
+- CI on Linux and macOS for Python 3.11 to 3.15 (lint, types, tests, Bandit,
+  pip-audit, gitleaks), and a release workflow using PyPI trusted publishing
   with build provenance attestations.

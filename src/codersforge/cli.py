@@ -395,9 +395,10 @@ def _cmd_verify(ctx: Context) -> None:
             f"{layout.events} line {result.line}: {result.reason} "
             f"({result.events} events before it are intact)",
         )
+    noun = "event" if result.events == 1 else "events"
     out.result(
         {"ok": True, "events": result.events},
-        f"Event log intact: {result.events} events, hash chain verified.",
+        f"Event log intact: {result.events} {noun}, hash chain verified.",
     )
 
 
