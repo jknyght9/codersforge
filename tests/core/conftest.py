@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from codersforge._core.config import init_project
-from codersforge._core.domain import Domain, GateKind, ItemType, MessageRule, Wall
+from codersforge._core.domain import Domain, GateKind, ItemType, MessageRule, Parent, Wall
 from codersforge._core.events import EventStore
 from codersforge._core.paths import Layout
 from codersforge._core.schema import Field
@@ -67,7 +67,7 @@ TEST_DOMAIN = Domain(
     event_types=("widget_made",),
     roles=("developer", "verifier"),
     item_types=(
-        ItemType("widget", "WID"),
+        ItemType("widget", "WID", parent=Parent("box", ("gizmo",))),
         ItemType("gizmo", "GIZ", path="gizmos/{id}/gizmo.md", initial_state="NEW"),
     ),
     item_schema={
@@ -75,6 +75,7 @@ TEST_DOMAIN = Domain(
         "owner": Field("str", nullable=True),
         "tags": Field("list", default=[], item=Field("str")),
         "severity": Field("enum", nullable=True, choices=("high", "low")),
+        "box": Field("str", nullable=True),
     },
     gate_kinds=(
         GateKind("G2", ("accept", "revise", "reject"), revise_targets=("implementation", "spec")),

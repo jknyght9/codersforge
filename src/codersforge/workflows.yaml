@@ -13,7 +13,7 @@ workflows:
       - {from: INTAKE, to: BRIEF}
       - {from: BRIEF, to: BREAKDOWN}
       - {from: BREAKDOWN, to: ACTIVE, requires: ["gate:G0"]}
-      - {from: ACTIVE, to: INTEGRATION}
+      - {from: ACTIVE, to: INTEGRATION, requires: ["children_in:DONE,ABANDONED,CLOSED"]}
       - {from: INTEGRATION, to: ACTIVE, requires: [integration_failed]}
       - {from: INTEGRATION, to: REVIEW}
       - {from: REVIEW, to: DONE, requires: ["gate:EPIC_REVIEW"]}

@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
 **Run `codersforge migrate` once after upgrading** (as the operator). Existing
 projects keep working before you do; `codersforge migrate --check` says whether
 anything is left.
@@ -26,6 +28,11 @@ anything is left.
 
 ### Added
 
+- An epic cannot move from `ACTIVE` to `INTEGRATION` until every item in it is
+  `DONE`, `ABANDONED` or (for security findings) `CLOSED`, and it has at least
+  one. Before, an epic could reach integration with work still open.
+- `codersforge list --parent EPIC-…` and a Children section in `codersforge show`
+  for an epic (`children` in its JSON).
 - A wall around `.codersforge/` for agents with no Codersforge role: another
   team's agents and general-purpose agents such as `Explore` can no longer read
   or write Codersforge's state. Before, they could write item files directly.

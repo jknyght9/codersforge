@@ -6,7 +6,7 @@ from __future__ import annotations
 from importlib.resources import files
 from types import MappingProxyType
 
-from codersforge._core.domain import Domain, GateKind, ItemType, MessageRule, Wall
+from codersforge._core.domain import Domain, GateKind, ItemType, MessageRule, Parent, Wall
 from codersforge._core.schema import Field
 from codersforge._core.workflow import BUILTIN_CHECKS, load_workflows
 from codersforge.checks import CHECKS
@@ -29,14 +29,17 @@ SEVERITIES = ("critical", "high", "medium", "low")
 TRUST = ("operator", "trusted", "external")
 
 #: Item types (CONTRACT §3.1, §4). Bugs and security findings carry a severity.
+#: Every item but an epic may belong to one (CONTRACT §4).
+IN_EPIC = Parent("epic", ("epic",))
+
 ITEM_TYPES = (
     ItemType("epic", "EPIC", path="epics/{id}/epic.md"),
-    ItemType("feature", "FEAT"),
-    ItemType("bug", "BUG"),
-    ItemType("chore", "CHORE"),
-    ItemType("refactor", "REFAC"),
-    ItemType("spike", "SPIKE"),
-    ItemType("sec", "SEC", path="active/{id}/finding.md", initial_state="OPEN"),
+    ItemType("feature", "FEAT", parent=IN_EPIC),
+    ItemType("bug", "BUG", parent=IN_EPIC),
+    ItemType("chore", "CHORE", parent=IN_EPIC),
+    ItemType("refactor", "REFAC", parent=IN_EPIC),
+    ItemType("spike", "SPIKE", parent=IN_EPIC),
+    ItemType("sec", "SEC", path="active/{id}/finding.md", initial_state="OPEN", parent=IN_EPIC),
 )
 NEEDS_SEVERITY = frozenset({"bug", "sec"})
 

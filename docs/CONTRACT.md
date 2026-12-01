@@ -330,7 +330,7 @@ stateDiagram-v2
     INTAKE --> BRIEF
     BRIEF --> BREAKDOWN
     BREAKDOWN --> ACTIVE: G0 accept
-    ACTIVE --> INTEGRATION
+    ACTIVE --> INTEGRATION: children DONE or ABANDONED or CLOSED
     INTEGRATION --> ACTIVE: integration fails
     INTEGRATION --> REVIEW
     REVIEW --> DONE: EPIC_REVIEW accept
@@ -342,6 +342,7 @@ stateDiagram-v2
 | From | To | Requires (all of) |
 |---|---|---|
 | BREAKDOWN | ACTIVE | `gate:G0` — G0 accept |
+| ACTIVE | INTEGRATION | `children_in:DONE,ABANDONED,CLOSED` — children DONE or ABANDONED or CLOSED |
 | INTEGRATION | ACTIVE | `integration_failed` — integration fails |
 | REVIEW | DONE | `gate:EPIC_REVIEW` — EPIC_REVIEW accept |
 | REVIEW | BREAKDOWN | `gate_revise:EPIC_REVIEW` — EPIC_REVIEW revise |
@@ -790,8 +791,8 @@ operator. It is not stable.
 | `codersforge msg send --from <role> --to <role> --kind K [--priority P] [--reply-to MSG] "<body>"` | Orchestrator only; applies §8.3, recording a denied pair as blocked (exit 2) |
 | `codersforge msg state <MSG-ID> delivered\|acked\|snoozed [--until …]` | Write `msg_state` (§8.2) |
 | `codersforge insight add [--from ID] [--tag T…] "<summary>"` | Write `insight` with the next `INSIGHT-` ID. Tags are lower-case words joined by hyphens, at most 10 |
-| `codersforge show <ID>` | An item with its gates, findings, insights and state history, or an insight. Read-only |
-| `codersforge list [--type T] [--state S] [--epic ID] [--open]` | List items in ID order as `ID — title — state — type`; `--open` keeps items not in a terminal state or `ABANDONED`. Read-only; served from `.index.sqlite`, which is rebuilt first whenever the log has changed |
+| `codersforge show <ID>` | An item with its gates, findings, insights, children (for an epic) and state history, or an insight. Read-only |
+| `codersforge list [--type T] [--state S] [--epic ID] [--parent ID] [--open]` | List items in ID order (`--epic` and `--parent` both give an epic's items) as `ID — title — state — type`; `--open` keeps items not in a terminal state or `ABANDONED`. Read-only; served from `.index.sqlite`, which is rebuilt first whenever the log has changed |
 | `codersforge ledger [--check]` | Regenerate `LEDGER.md` (needs you, in progress, planned, parked, done, abandoned, and a count of archived items) and `insights/INSIGHTS.md` from the log. `--check` regenerates them in memory and exits 2 (`ledger_stale`) if either file differs, hand edits included; it is read-only |
 | `codersforge reindex` | Rebuild `.index.sqlite`, rewrite any front-matter `state` or `title` that disagrees with the log, and recreate missing item files from the log. Archive rollups are only checked: exit 5 (`archive_damaged`) if one is missing or altered |
 | `codersforge archive <ID>` | Roll up a closed item into `archive/<ID>.md` and remove its folder (§6.4). Orchestrator, Presenter or operator |
