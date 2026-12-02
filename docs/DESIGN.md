@@ -1239,6 +1239,7 @@ One adapter interface, two implementations (Forgejo's API is Gitea-compatible).
   the evaluation packet (summary, criteria met, tests), sanitized.
 - `push+intake`: new forge issues become INTAKE items, triaged like any request.
 - The sanitization filter runs before every outbound sync.
+- Settings live under `publish:` in `config.yaml` (§11 of the contract).
 
 ---
 

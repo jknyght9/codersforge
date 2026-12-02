@@ -66,7 +66,7 @@ def test_a_current_project_has_nothing_to_migrate(
     monkeypatch.delenv("CODERSFORGE_ROLE")
     code, doc = run(capsys, "migrate", "--check")
     assert code == 0
-    assert doc["current"] == {"events": 2, "front_matter": 1, "config": 1}
+    assert doc["current"] == {"events": 2, "front_matter": 1, "config": 2}
     monkeypatch.setenv("CODERSFORGE_ROLE", "operator")
     assert cli.main(["migrate"]) == 0
     out, _ = capsys.readouterr()
@@ -120,3 +120,23 @@ def test_agents_cannot_touch_the_backups(
     decision = json.loads(out)["hookSpecificOutput"]
     assert decision["permissionDecision"] == "deny"
     assert "wall state" in decision["permissionDecisionReason"]
+
+
+def test_a_0_1_config_has_its_forge_section_renamed(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import yaml  # noqa: PLC0415 - only this test reads the YAML itself
+
+    config = project / ".codersforge" / "config.yaml"
+    old = yaml.safe_load(config.read_text(encoding="utf-8"))
+    old = {**{k: v for k, v in old.items() if k != "publish"}, "schema": 1}
+    old["forge"] = {"kind": "github", "repo": "me/demo"}
+    config.write_text(yaml.safe_dump(old), encoding="utf-8")
+    code, doc = run(capsys, "migrate", "--check")
+    assert (code, doc["error"]["reason"]) == (2, "migration_needed")
+    assert "config.yaml" in doc["error"]["detail"]
+    assert cli.main(["--quiet", "migrate"]) == 0
+    new = yaml.safe_load(config.read_text(encoding="utf-8"))
+    assert new["schema"] == 2
+    assert "forge" not in new
+    assert new["publish"]["repo"] == "me/demo"

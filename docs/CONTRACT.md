@@ -232,7 +232,7 @@ Every event has these fields:
 | `assigned` | codersforge | `role`, `task?` |
 | `gate_opened` | codersforge | `gate` (ID), `kind` (§7), `summary`, `options[]`, `desk_only` (bool). The envelope has `item` unless it is a project gate |
 | `gate_ruled` | codersforge | `gate`, `ruling` (one of the kind's rulings, §7.1), `revise_target?` (`requirements` \| `implementation`), `note?`, `review_by?` (UTC date), `party?`, `channel` (`tui` \| `console` \| `claude-app` \| `slack` \| `ntfy` \| `forge`) |
-| `finding` | codersforge | `finding_id`, `severity`, `rule?`, `at?` (`path:line`), `summary`, `source` (`verifier` \| `security-auditor` \| `operator`) |
+| `finding` | codersforge | `finding_id`, `severity`, `rule?`, `at?` (`path`, `path:line`, `path#anchor` or `path@mm:ss`), `summary`, `source` (`verifier` \| `security-auditor` \| `operator`) |
 | `finding_resolved` | codersforge | `finding_id`, `how` (`fixed` \| `accepted` \| `invalid`), `verified_by` |
 | `insight` | codersforge | `insight_id`, `from_item?`, `tags[]`, `summary` |
 | `msg` | codersforge | §8 |
@@ -536,10 +536,13 @@ Any other state is refused (exit 2, `not_archivable`).
 - What: the item's folder (`active/<ID>/` or `epics/<ID>/`) is rolled up into
   `archive/<ID>.md` and removed. The rollup has the item's front-matter (state
   `ARCHIVED`), its state history, gates, findings and insights, and every file
-  from the folder in a fenced block. A link or a file that is not UTF-8 text is
-  refused (exit 5, `archive_link`, `archive_binary`), never skipped.
+  text file from the folder in a fenced block. Any other file (a screenshot, say)
+  is copied to `archive/<ID>.files/` and listed in the rollup with its size and
+  SHA-256. A link, or a file over `limits.state_file_mb`, is refused (exit 5,
+  `archive_link`, `archive_too_large`), never skipped.
 - Record: a `state` event to `ARCHIVED` whose `data` adds `path` (the rollup),
-  `was` (the old primary file) and `sha256` (of the rollup).
+  `was` (the old primary file) and `sha256` (of the rollup, which in turn lists
+  the hash of every file kept beside it).
 - Order: the rollup is written first, then the event, then the folder is
   removed. Running `archive` again after an interruption removes the folder if
   the rollup still matches its hash, and refuses (exit 5, `archive_altered`)
@@ -786,7 +789,7 @@ operator. It is not stable.
 | `codersforge gate open <KIND> [ID] --summary … [--option …]` | Write `gate_opened`. Item gates need the item ID; project gates take none (§7.1) |
 | `codersforge gate rule <GATE-ID> <ruling> [--target …] [--note …] [--review-by …] [--party …] [--channel …]` | Write `gate_ruled`. Operator only (§7.2) |
 | `codersforge gate list [--open] [--item ID]` | List gates as `GATE-ID — summary — on ID — title — status` |
-| `codersforge finding add <ID> --severity S [--rule RULE-ID] [--at path:line] "<summary>"` | Write `finding` on an open item. Only the Verifier, the Security Auditor and the operator raise findings; `--at` is a relative `path:line` |
+| `codersforge finding add <ID> --severity S [--rule RULE-ID] [--at PLACE] "<summary>"` | Write `finding` on an open item. Only the Verifier, the Security Auditor and the operator raise findings; `--at` is a relative `path`, `path:line`, `path#anchor` or `path@mm:ss`, with no `..` and no spaces |
 | `codersforge finding resolve <FINDING-ID> --how fixed\|accepted\|invalid` | Write `finding_resolved`, once, by the role that raised it or the operator (`verified_by`). Only the operator accepts, and Security Auditor findings are never accepted: they become `SEC` items with a risk response (§7.4) |
 | `codersforge msg send --from <role> --to <role> --kind K [--priority P] [--reply-to MSG] "<body>"` | Orchestrator only; applies §8.3, recording a denied pair as blocked (exit 2) |
 | `codersforge msg state <MSG-ID> delivered\|acked\|snoozed [--until …]` | Write `msg_state` (§8.2) |
@@ -825,7 +828,7 @@ With `--json`, errors are `{"error": {"code": <int>, "reason": "<word>", "detail
 ## 11. `config.yaml`
 
 ```yaml
-schema: 1
+schema: 2
 project: example-web-app
 autonomy: gated                 # supervised | gated | unattended
 packs: {}                       # name: version (§12)
@@ -835,6 +838,7 @@ limits:
   build_attempts: 5
   verify_cycles: 3
   tokens_per_item: 400000
+  state_file_mb: 5              # largest file .codersforge/ takes (archive, Write hook)
 models:
   default: sonnet
   architect: opus
@@ -854,7 +858,7 @@ security:
 quality:
   max_cyclomatic_complexity: 10
   max_duplication_pct: 3
-forge:
+publish:                        # was forge: before schema 2; `codersforge migrate` renames it
   kind: none                    # none | github | forgejo
 notify:
   desk_only: []                 # added to the baseline (§7.2); entries KIND or KIND-severity

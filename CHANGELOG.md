@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+**Run `codersforge migrate` once after upgrading** (as the operator): it renames
+the `forge:` section of `config.yaml` to `publish:`. Existing projects keep
+working before you do; an old config is read as the new one.
+
+### Changed
+
+- The `forge:` section of `config.yaml` is now `publish:` (config schema 2). It
+  says where the team's work is published, not which git host you use.
+- `codersforge archive` keeps a file that is not text (a screenshot attached as
+  evidence, say) beside the rollup in `archive/<ID>.files/`, with its size and
+  SHA-256 listed in the rollup, instead of refusing the item. `reindex` reports
+  a kept file that is missing or altered.
+- Backups and restores hash and copy files in chunks, so a large file is never
+  read whole into memory.
+
+### Added
+
+- `finding add --at` takes `path`, `path:line`, `path#anchor` (a slide or
+  question) and `path@mm:ss` (a time in a recording).
+- `limits.state_file_mb` (default 5): `archive` refuses, and the lane-guard hook
+  denies a Write into `.codersforge/` of, any file larger than this.
+- Walls can follow an item's fields to the content it works on
+  (`{field:NAME}`, `{parent}`, `{parent.field:NAME}`), for teams that need them.
+
 ## [0.1.0] - 2026-12-01
 
 **Run `codersforge migrate` once after upgrading** (as the operator). Existing
