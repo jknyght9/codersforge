@@ -11,14 +11,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from teaimforge.errors import ExitCode, ForgeError
+from teaimforge.events import EventStore
+from teaimforge.identity import resolve
+from teaimforge.items import parse_item_file
+from teaimforge.output import Output
+from teaimforge.paths import Layout
 
 from codersforge import __version__, cli
-from codersforge._core.errors import ExitCode, ForgeError
-from codersforge._core.events import EventStore
-from codersforge._core.identity import resolve
-from codersforge._core.items import parse_item_file
-from codersforge._core.output import Output
-from codersforge._core.paths import Layout
 from codersforge.domain import DOMAIN
 
 V1_COMMANDS = [

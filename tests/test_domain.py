@@ -1,19 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The Codersforge domain definition and the integrity of the vendored core."""
+"""The Codersforge domain definition."""
 
 from __future__ import annotations
 
-import hashlib
-import json
 from pathlib import Path
 
 import pytest
+from teaimforge.config import default_config_text, parse_config
+from teaimforge.errors import ForgeError
 
-from codersforge._core.config import default_config_text, parse_config
-from codersforge._core.errors import ForgeError
 from codersforge.domain import DOMAIN
-
-CORE_DIR = Path(__file__).resolve().parent.parent / "src" / "codersforge" / "_core"
 
 
 def test_domain_identity() -> None:
@@ -40,14 +36,3 @@ def test_mcp_servers_are_validated() -> None:
     assert config["mcp"]["playwright"]["access"] == "read-only"
     with pytest.raises(ForgeError):
         parse_config(text + "    privileged: true\n", DOMAIN, Path("c.yaml"))
-
-
-def test_vendored_core_matches_its_manifest() -> None:
-    manifest = json.loads((CORE_DIR / "CORE_VERSION").read_text())
-    assert manifest["core"] == "teaimforge"
-    for name, digest in manifest["files"].items():
-        assert hashlib.sha256((CORE_DIR / name).read_bytes()).hexdigest() == digest, (
-            f"_core/{name} was edited; change teaimforge and re-vendor instead"
-        )
-    vendored = {p.name for p in CORE_DIR.iterdir() if p.suffix in {".py", ".typed"}}
-    assert vendored == set(manifest["files"])

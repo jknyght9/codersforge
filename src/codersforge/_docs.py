@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from codersforge._core.workflow import to_markdown
+from teaimforge.workflow import to_markdown
+
 from codersforge.domain import DOMAIN, WORKFLOW_TITLES
 
 BEGIN = "<!-- generated:workflows (scripts/gen_docs.py; edit src/codersforge/workflows.yaml) -->"

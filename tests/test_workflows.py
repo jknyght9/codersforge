@@ -10,13 +10,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from teaimforge.errors import ForgeError
+from teaimforge.identity import Identity
+from teaimforge.items import Item, Items
+from teaimforge.paths import Layout
+from teaimforge.workflow import ABANDONED, PARKED
 
 from codersforge import _docs, cli
-from codersforge._core.errors import ForgeError
-from codersforge._core.identity import Identity
-from codersforge._core.items import Item, Items
-from codersforge._core.paths import Layout
-from codersforge._core.workflow import ABANDONED, PARKED
 from codersforge.domain import DOMAIN
 
 CONTRACT = Path(__file__).resolve().parent.parent / "docs" / "CONTRACT.md"

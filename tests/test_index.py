@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from teaimforge.events import EventStore
+from teaimforge.index import replay
+from teaimforge.paths import Layout
 
 from codersforge import cli
-from codersforge._core.events import EventStore
-from codersforge._core.index import replay
-from codersforge._core.paths import Layout
 from codersforge.domain import DOMAIN
 
 

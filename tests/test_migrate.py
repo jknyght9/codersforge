@@ -14,10 +14,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from teaimforge.domain import Migration
+from teaimforge.events import GENESIS_PREV, line_hash, serialize
 
 from codersforge import cli
-from codersforge._core.domain import Migration
-from codersforge._core.events import GENESIS_PREV, line_hash, serialize
 from codersforge.domain import DOMAIN
 
 

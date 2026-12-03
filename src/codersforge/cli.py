@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The ``codersforge`` command line (CONTRACT §10).
 
-Every generic command comes from the shared core (``codersforge._core.cli``,
-vendored from teaimforge). Codersforge adds what is its own: the options on
+Every generic command comes from the shared core (``teaimforge.cli``).
+Codersforge adds what is its own: the options on
 ``new`` (epic, priority, severity, dependencies) and the rules that check them,
 filtering ``list`` by epic, and the fields ``show`` prints.
 """
@@ -13,11 +13,12 @@ import argparse
 from collections.abc import Sequence
 from typing import Any
 
+from teaimforge.cli import NO_IDENTITY, App, Context
+from teaimforge.errors import ExitCode, ForgeError
+from teaimforge.identity import Identity
+from teaimforge.items import Items, parse_id
+
 from codersforge import __version__
-from codersforge._core.cli import NO_IDENTITY, App, Context
-from codersforge._core.errors import ExitCode, ForgeError
-from codersforge._core.identity import Identity
-from codersforge._core.items import Items, parse_id
 from codersforge.domain import DOMAIN, NEEDS_SEVERITY, PRIORITIES, SEVERITIES
 
 __all__ = [

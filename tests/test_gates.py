@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from teaimforge.workflow import gate_kind_of
 
 from codersforge import cli
-from codersforge._core.workflow import gate_kind_of
 from codersforge.domain import DOMAIN
 
 

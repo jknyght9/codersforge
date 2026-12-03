@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from teaimforge.messages import pair_allowed
 
 from codersforge import cli
-from codersforge._core.messages import pair_allowed
 from codersforge.domain import DOMAIN
 
 

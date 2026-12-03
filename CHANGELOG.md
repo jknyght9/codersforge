@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
 **Run `codersforge migrate` once after upgrading** (as the operator): it renames
 the `forge:` section of `config.yaml` to `publish:`. Existing projects keep
 working before you do; an old config is read as the new one.
@@ -20,6 +22,10 @@ working before you do; an old config is read as the new one.
   a kept file that is missing or altered.
 - Backups and restores hash and copy files in chunks, so a large file is never
   read whole into memory.
+
+- Codersforge now depends on the [teaimforge](https://pypi.org/project/teaimforge/)
+  package (0.19) instead of carrying a copy of it inside `codersforge._core`.
+  Installing Codersforge installs teaimforge; nothing else changes for users.
 
 ### Added
 

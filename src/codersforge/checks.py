@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
-from codersforge._core.workflow import (
+from teaimforge.workflow import (
     Check,
     CheckContext,
     Outcome,

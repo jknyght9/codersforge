@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from teaimforge.events import EventStore
+from teaimforge.paths import Layout
 
 from codersforge import cli
-from codersforge._core.events import EventStore
-from codersforge._core.paths import Layout
 from codersforge.domain import DOMAIN
 
 SESSION = "6f1c2a9e-0b7d-4e55-9a3c-1d2e3f405162"

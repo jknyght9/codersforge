@@ -6,9 +6,10 @@ from __future__ import annotations
 from importlib.resources import files
 from types import MappingProxyType
 
-from codersforge._core.domain import Domain, GateKind, ItemType, MessageRule, Parent, Wall
-from codersforge._core.schema import Field
-from codersforge._core.workflow import BUILTIN_CHECKS, load_workflows
+from teaimforge.domain import Domain, GateKind, ItemType, MessageRule, Parent, Wall
+from teaimforge.schema import Field
+from teaimforge.workflow import BUILTIN_CHECKS, load_workflows
+
 from codersforge.checks import CHECKS
 
 #: Team roles (CONTRACT §9). The core adds ``orchestrator`` and ``operator``.
