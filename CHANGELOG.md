@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Codersforge now uses teaimforge 0.21: autonomy levels and go-aheads, runs
+  and budgets (warn or enforce), escalations and `inbox`, standing approvals,
+  signals with the `intake` role, and `run due`. Sixteen new commands; see
+  CONTRACT §10. No migration is needed; projects stay at `gated`.
+- A chore, bug or feature may pass through VERIFY at most
+  `limits.verify_cycles` times (default 3); the next attempt is refused and
+  escalated to the operator, who can still move it.
+
 ## [0.2.0] - 2026-12-03
 
 **Run `codersforge migrate` once after upgrading** (as the operator): it renames

@@ -579,8 +579,11 @@ Any other state is refused (exit 2, `not_archivable`).
 
 ### 7.2 Rules
 
-- Only the `operator` identity can rule a gate. `codersforge gate rule` MUST refuse any
-  other caller (exit 2, `operator_only`).
+- Only the `operator` identity can rule a gate, except under a standing approval:
+  a role may rule a gate with `--under NAME` when the approval covers its kind and
+  ruling (and item type, if it names one), the item runs at `delegated` or
+  `unattended`, and the gate is not desk-only. The ruling records the approval.
+  `codersforge gate rule` MUST refuse any other caller (exit 2, `operator_only`).
 - A desk-only gate MUST be refused when `channel` is `claude-app`, `slack`, `ntfy` or
   `forge` (exit 2, `desk_only`). `--channel` defaults to `tui` in the TUI's session
   and `console` otherwise.
@@ -719,12 +722,17 @@ Enforced by `codersforge`. Any pair not listed is denied. `config.yaml` →
   - deny any Bash call that mentions `CODERSFORGE_ROLE` or `CODERSFORGE_SESSION`;
   - give no decision on other calls, so normal permissions apply;
   - deny when it cannot read its input;
-  - add a `_codersforge_identity` field to `codersforge` MCP tool calls, signed with
-    HMAC-SHA256 using a per-session secret shared only between the hook and the
-    MCP server (with the MCP server, EPIC-0002).
+  - on every call to a Codersforge MCP tool (`mcp__plugin_codersforge_<server>__<tool>`),
+    remove any `teaim_identity` argument the caller supplied and add one holding
+    the pinned role and session, the time and the call's `tool_use_id`, signed
+    with HMAC-SHA256 under a per-session key over those, the tool name and a hash
+    of the other arguments (teaimforge's signed identity; the server comes with
+    EPIC-0002). The operator and intake are never signed.
 - `codersforge` reads identity only from `CODERSFORGE_ROLE` (and the session from
   `CODERSFORGE_SESSION`, default `console`); the MCP server only from a valid signed
-  identity field. Commands have no option that names an actor, and event data
+  identity field: a write needs a signature for exactly that call, at most 60
+  seconds old and used once, or it is refused and recorded as
+  `identity_rejected`; read-only tools run without one. Commands have no option that names an actor, and event data
   cannot change the envelope's `actor`. On write, `actor` MUST be a role in this
   section.
 - `operator` is set only by the TUI and the console session (in a terminal:
@@ -787,7 +795,7 @@ operator. It is not stable.
 | `codersforge rename <ID> "<title>"` | Write `renamed` |
 | `codersforge assign <ID> <role> [--task …]` | Write `assigned`. Only team roles (§9, not `orchestrator` or `operator`) take assignments |
 | `codersforge gate open <KIND> [ID] --summary … [--option …]` | Write `gate_opened`. Item gates need the item ID; project gates take none (§7.1) |
-| `codersforge gate rule <GATE-ID> <ruling> [--target …] [--note …] [--review-by …] [--party …] [--channel …]` | Write `gate_ruled`. Operator only (§7.2) |
+| `codersforge gate rule <GATE-ID> <ruling> [--target …] [--note …] [--review-by …] [--party …] [--channel …] [--under APPROVAL]` | Write `gate_ruled`. The operator, or a role under a standing approval that covers the ruling (§7.2) |
 | `codersforge gate list [--open] [--item ID]` | List gates as `GATE-ID — summary — on ID — title — status` |
 | `codersforge finding add <ID> --severity S [--rule RULE-ID] [--at PLACE] "<summary>"` | Write `finding` on an open item. Only the Verifier, the Security Auditor and the operator raise findings; `--at` is a relative `path`, `path:line`, `path#anchor` or `path@mm:ss`, with no `..` and no spaces |
 | `codersforge finding resolve <FINDING-ID> --how fixed\|accepted\|invalid` | Write `finding_resolved`, once, by the role that raised it or the operator (`verified_by`). Only the operator accepts, and Security Auditor findings are never accepted: they become `SEC` items with a risk response (§7.4) |
@@ -804,7 +812,23 @@ operator. It is not stable.
 | `codersforge backup [--to DIR] [--recipient KEY…]` | Operator only. Stream `.codersforge/` (git history included; `.lock`, `.index.sqlite` and `*.tmp` left out) through age into `DIR/<project>-<UTC time>.tar.gz.age`, mode 0600, encrypted to each age or SSH public key. `DIR` defaults to `backup.dir`, keys to `backup.recipients`; `DIR` MUST be outside the project. The archive ends with `BACKUP.json` (forge, time, event count, last hash, SHA-256 of every file). Writes `backed_up`, which records whether the chain verified. Needs `age` (exit 3, `age_missing`) |
 | `codersforge restore <ARCHIVE> --identity FILE` | Operator only. Refuses if `.codersforge/` exists. Decrypts into a private folder beside it, accepting only regular files under `state/`; checks every file against `BACKUP.json` and the log's hash chain against the recorded last hash (exit 5, `backup_invalid` or `backup_unreadable`); then moves it into place, adds the `.gitignore` entry, and writes `restored` |
 | `codersforge hook identity` | PreToolUse hook entry point: hook input on stdin, Claude Code hook output (or nothing) on stdout (§9) |
-| `codersforge hook lane-guard` | PreToolUse hook entry point that applies the walls to file access (§9.1); denies when it cannot read its input |
+| `codersforge hook lane-guard` | PreToolUse hook entry point that applies the walls to file access (§9.1), and counts tool calls against an open run's budget; denies when it cannot read its input |
+| `codersforge autonomy show [--item ID]` | The project's autonomy level (`supervised`, `gated`, `delegated`, `unattended`) and items held lower. Read-only |
+| `codersforge autonomy set LEVEL [--item ID] [--channel …] [--note …]` | Change the level, or hold one item lower (`inherit` releases it). The orchestrator may only lower; only the operator raises, and only at the desk |
+| `codersforge go <ID> [--to STATE] [--channel …] [--note …]` | Operator only. Let a supervised item make its next move, or only the named one. A supervised move without one is refused and escalated once |
+| `codersforge run start [--replace]` | Orchestrator or operator. Open a run: park items whose escalations went unanswered past `escalation.park_after`, then return the work plan |
+| `codersforge run status` | The open run, its budget (tool calls, minutes) and the work plan. Read-only |
+| `codersforge run end done\|blocked\|budget\|error [--note …]` | Close the open run |
+| `codersforge run due` | Exit 0 when an `unattended` team should wake (a signal since the last run, or `schedule.every`), 1 otherwise. Read-only |
+| `codersforge inbox` | Everything waiting on the operator: gates to rule and open escalations. Read-only |
+| `codersforge escalation raise <SUBJECT> --reason … [--item ID]` | Tell the operator the team is blocked on them, once per subject |
+| `codersforge escalation resolve <ESC-ID> --note …` | Operator only. Close an escalation by hand |
+| `codersforge budget report <ID> --tokens N` | Record tokens spent on an item. Past `limits.tokens_per_item` it warns, or under `limits.budget_mode: enforce` holds the item until the operator acts |
+| `codersforge approval grant <NAME> --covers gate:KIND=RULING[@TYPE] --until DATE [--max N/PERIOD]` | Operator only, at the desk. A standing approval for items at `delegated` or `unattended`; never for desk-only gates or `sec` items. A role then rules a covered gate with `gate rule … --under NAME` |
+| `codersforge approval revoke <NAME>` | Operator only. Ends an approval at once |
+| `codersforge approval list` | Standing approvals and their use. Read-only |
+| `codersforge approval use <ACTION> [--item ID]` | Ask before an action the team declares; Codersforge declares none yet |
+| `codersforge signal post <SOURCE> <KIND> --summary … [--ref …]` | The `intake` role (cron, CI), the orchestrator or the operator. Report something from outside, as declared under `signals` in `config.yaml`: it becomes an item, an escalation or a wake-up |
 
 Later epics add commands (`codersforge packs`, `codersforge import`, `codersforge portfolio`, …); each is
 added to this table when it ships.
@@ -830,7 +854,7 @@ With `--json`, errors are `{"error": {"code": <int>, "reason": "<word>", "detail
 ```yaml
 schema: 2
 project: example-web-app
-autonomy: gated                 # supervised | gated | unattended
+autonomy: gated                 # supervised | gated | delegated | unattended
 packs: {}                       # name: version (§12)
 checks: {}                      # name: command
 coverage_min_changed_lines: 80
@@ -838,7 +862,15 @@ limits:
   build_attempts: 5
   verify_cycles: 3
   tokens_per_item: 400000
+  run_tool_calls: 500           # per run, counted by the lane-guard hook
+  run_minutes: 120              # per run
+  budget_mode: warn             # warn | enforce (stop team roles past a budget)
   state_file_mb: 5              # largest file .codersforge/ takes (archive, Write hook)
+escalation:
+  park_after: 24h               # an unanswered escalation parks its item
+signals: {}                     # source: {kind: {becomes: item|escalate|wake, type: bug}}
+schedule:
+  every: null                   # e.g. 6h: how often an unattended team wakes
 models:
   default: sonnet
   architect: opus

@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from teaimforge.errors import ForgeError
+from teaimforge.findings import Findings
 from teaimforge.identity import Identity
 from teaimforge.items import Item, Items
 from teaimforge.paths import Layout
@@ -247,3 +248,22 @@ def test_review_due_needs_a_dated_response(
         extra: dict[str, Any] = {"review_by": review_by} if review_by else {}
         gate(items, sec, "RESPONSE", ruling, **extra)
     assert message in refusal(lambda: items.move(sec.id, "OPEN")).detail
+
+
+def test_verify_cycles_are_limited(items: Items) -> None:
+    """Each pass through VERIFY is one verify/fix cycle (limits.verify_cycles)."""
+    limited = Items(
+        items.layout, DOMAIN, Identity("developer", "s"), {"limits": {"verify_cycles": 2}}
+    )
+    verifier = Findings(items.layout, DOMAIN, Identity("verifier", "s"))
+    chore = items.create("chore", "Tidy", {})
+    limited.move(chore.id, "BUILD")
+    for _ in range(2):
+        limited.move(chore.id, "VERIFY")
+        verifier.add(chore.id, "low", "still untidy")
+        limited.move(chore.id, "BUILD")
+    with pytest.raises(ForgeError) as caught:
+        limited.move(chore.id, "VERIFY")
+    assert caught.value.reason == "limit_reached"
+    assert "limits.verify_cycles" in caught.value.detail
+    assert items.move(chore.id, "VERIFY")[0].state == "VERIFY"  # the operator decides

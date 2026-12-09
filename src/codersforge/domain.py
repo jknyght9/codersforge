@@ -269,6 +269,9 @@ DOMAIN = Domain(
     message_rules=MESSAGE_RULES,
     walls=WALLS,
     archivers=("presenter",),
+    # Each pass through VERIFY is one verify/fix cycle; past limits.verify_cycles the
+    # move is refused and escalated (the operator is never refused).
+    entry_limits={"VERIFY": "verify_cycles"},
     config_schema=CONFIG_SCHEMA,
     default_config=DEFAULT_CONFIG,
 )

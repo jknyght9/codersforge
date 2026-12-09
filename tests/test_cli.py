@@ -46,6 +46,22 @@ V1_COMMANDS = [
     "restore",
     "hook identity",
     "hook lane-guard",
+    "autonomy show",
+    "autonomy set",
+    "go",
+    "run start",
+    "run status",
+    "run end",
+    "run due",
+    "inbox",
+    "escalation raise",
+    "escalation resolve",
+    "budget report",
+    "approval grant",
+    "approval revoke",
+    "approval list",
+    "approval use",
+    "signal post",
 ]
 
 # Minimal valid arguments for every command, so parsing succeeds.
@@ -84,6 +100,30 @@ VALID_ARGS: dict[str, list[str]] = {
     "restore": ["restore", "backup.age", "--identity", "key.txt"],
     "hook identity": ["hook", "identity"],
     "hook lane-guard": ["hook", "lane-guard"],
+    "autonomy show": ["autonomy", "show"],
+    "autonomy set": ["autonomy", "set", "supervised"],
+    "go": ["go", "FEAT-0001"],
+    "run start": ["run", "start"],
+    "run status": ["run", "status"],
+    "run end": ["run", "end", "done"],
+    "run due": ["run", "due"],
+    "inbox": ["inbox"],
+    "escalation raise": ["escalation", "raise", "dep:FEAT-0001", "--reason", "needs a library"],
+    "escalation resolve": ["escalation", "resolve", "esc_01", "--note", "approved"],
+    "budget report": ["budget", "report", "FEAT-0001", "--tokens", "1000"],
+    "approval grant": [
+        "approval",
+        "grant",
+        "chore-merges",
+        "--covers",
+        "gate:G2=accept@chore",
+        "--until",
+        "2027-01-01",
+    ],
+    "approval revoke": ["approval", "revoke", "chore-merges"],
+    "approval list": ["approval", "list"],
+    "approval use": ["approval", "use", "restart-vm"],
+    "signal post": ["signal", "post", "nightly-ci", "build_failed", "--summary", "main is red"],
 }
 
 
@@ -524,7 +564,7 @@ def test_python_dash_m_entry_point() -> None:
 def test_successful_command_exits_0(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(cli.APP, "run", lambda *_: None)
+    monkeypatch.setattr(cli.APP, "run", lambda *_: 0)
     code, _, _ = run(["verify"], capsys)
     assert code == 0
 
