@@ -732,7 +732,9 @@ Enforced by `codersforge`. Any pair not listed is denied. `config.yaml` →
   `CODERSFORGE_SESSION`, default `console`); the MCP server only from a valid signed
   identity field: a write needs a signature for exactly that call, at most 60
   seconds old and used once, or it is refused and recorded as
-  `identity_rejected`; read-only tools run without one. Commands have no option that names an actor, and event data
+  `identity_rejected`, with reason `identity_missing`, `identity_invalid`,
+  `identity_expired` or `identity_replayed` (the command line's `missing_identity`
+  is a different refusal: no `CODERSFORGE_ROLE`); read-only tools run without one. Commands have no option that names an actor, and event data
   cannot change the envelope's `actor`. On write, `actor` MUST be a role in this
   section.
 - `operator` is set only by the TUI and the console session (in a terminal:
