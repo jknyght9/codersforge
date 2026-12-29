@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "codersforge": { "command": "codersforge-mcp" }
+  }
+}

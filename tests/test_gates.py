@@ -249,3 +249,16 @@ def test_every_workflow_gate_is_a_declared_kind() -> None:
         for cond in wf.all_conditions():
             if DOMAIN.all_checks[cond.name].is_gate:
                 assert gate_kind_of(cond) in kinds
+
+
+def test_rulings_can_come_from_the_git_host(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`forge` is Codersforge's remote channel: a reviewer rules on GitHub or Forgejo."""
+    run(capsys, "new", "feature", "Login")
+    run(capsys, "gate", "open", "G1", "FEAT-0001", "--summary", "Spec ready")
+    code, doc = run(capsys, "gate", "rule", "FEAT-0001:G1:1", "accept", "--channel", "forge")
+    assert (code, doc["ruling"]["channel"]) == (0, "forge")
+    code, doc = run(capsys, "gate", "open", "CHARTER", "--summary", "Charter v2")
+    code, doc = run(capsys, "gate", "rule", "CHARTER:1", "accept", "--channel", "forge")
+    assert (code, doc["error"]["reason"]) == (2, "desk_only")

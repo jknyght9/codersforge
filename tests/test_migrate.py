@@ -66,7 +66,7 @@ def test_a_current_project_has_nothing_to_migrate(
     monkeypatch.delenv("CODERSFORGE_ROLE")
     code, doc = run(capsys, "migrate", "--check")
     assert code == 0
-    assert doc["current"] == {"events": 2, "front_matter": 1, "config": 2}
+    assert doc["current"] == {"events": 2, "front_matter": 1, "config": 3}
     monkeypatch.setenv("CODERSFORGE_ROLE", "operator")
     assert cli.main(["migrate"]) == 0
     out, _ = capsys.readouterr()
@@ -137,6 +137,6 @@ def test_a_0_1_config_has_its_forge_section_renamed(
     assert "config.yaml" in doc["error"]["detail"]
     assert cli.main(["--quiet", "migrate"]) == 0
     new = yaml.safe_load(config.read_text(encoding="utf-8"))
-    assert new["schema"] == 2
+    assert new["schema"] == 3
     assert "forge" not in new
     assert new["publish"]["repo"] == "me/demo"

@@ -726,8 +726,8 @@ Enforced by `codersforge`. Any pair not listed is denied. `config.yaml` →
     remove any `teaim_identity` argument the caller supplied and add one holding
     the pinned role and session, the time and the call's `tool_use_id`, signed
     with HMAC-SHA256 under a per-session key over those, the tool name and a hash
-    of the other arguments (teaimforge's signed identity; the server comes with
-    EPIC-0002). The operator and intake are never signed.
+    of the other arguments (teaimforge's signed identity, served by
+    `codersforge-mcp`). The operator and intake are never signed.
 - `codersforge` reads identity only from `CODERSFORGE_ROLE` (and the session from
   `CODERSFORGE_SESSION`, default `console`); the MCP server only from a valid signed
   identity field: a write needs a signature for exactly that call, at most 60
@@ -809,10 +809,14 @@ operator. It is not stable.
 | `codersforge archive <ID>` | Roll up a closed item into `archive/<ID>.md` and remove its folder (§6.4). Orchestrator, Presenter or operator |
 | `codersforge migrate [--check]` | Operator only. Copy every file it will change into `migrations/<UTC time>/`, rewrite older events (same IDs and timestamps, fresh hash chain), item front-matter and `config.yaml` at the current versions, and write `migrated`. It also backs up and removes `lessons/LESSONS.md`, which `insights/INSIGHTS.md` replaced. Nothing older is not an error. Archive rollups are never rewritten. `--check` is read-only and exits 2 (`migration_needed`) naming what is older |
 | `codersforge verify` | Validate `config.yaml` and check the event log's hash chain; exit 5 (`chain_broken`) at the first broken link |
-| `codersforge backup [--to DIR] [--recipient KEY…]` | Operator only. Stream `.codersforge/` (git history included; `.lock`, `.index.sqlite` and `*.tmp` left out) through age into `DIR/<project>-<UTC time>.tar.gz.age`, mode 0600, encrypted to each age or SSH public key. `DIR` defaults to `backup.dir`, keys to `backup.recipients`; `DIR` MUST be outside the project. The archive ends with `BACKUP.json` (forge, time, event count, last hash, SHA-256 of every file). Writes `backed_up`, which records whether the chain verified. Needs `age` (exit 3, `age_missing`) |
+| `codersforge backup [--to DIR] [--recipient KEY…]` | Operator only. Stream `.codersforge/` (git history included; `.lock`, `.index.sqlite` and `*.tmp` left out) through age into `DIR/<project>-<UTC time>.tar.gz.age`, mode 0600, encrypted to each age or SSH public key. `DIR` defaults to `backup.dir`, keys to `backup.recipients`; `DIR` MUST be outside the project. The archive ends with `BACKUP.json` (team, time, event count, last hash, SHA-256 of every file). Writes `backed_up`, which records whether the chain verified. Needs `age` (exit 3, `age_missing`) |
 | `codersforge restore <ARCHIVE> --identity FILE` | Operator only. Refuses if `.codersforge/` exists. Decrypts into a private folder beside it, accepting only regular files under `state/`; checks every file against `BACKUP.json` and the log's hash chain against the recorded last hash (exit 5, `backup_invalid` or `backup_unreadable`); then moves it into place, adds the `.gitignore` entry, and writes `restored` |
 | `codersforge hook identity` | PreToolUse hook entry point: hook input on stdin, Claude Code hook output (or nothing) on stdout (§9) |
 | `codersforge hook lane-guard` | PreToolUse hook entry point that applies the walls to file access (§9.1), and counts tool calls against an open run's budget; denies when it cannot read its input |
+| `codersforge hook notify` | SessionStart and UserPromptSubmit hook entry point: shows what is waiting on the operator (`notify.about`) |
+| `codersforge hook session-end` | SessionEnd hook entry point: removes the session's signing key |
+| `codersforge notify send` | Send Slack (`notify.slack.webhook_env`) what it has not had yet; also runs after every writing command. `notify.quiet_hours` holds all but urgent ones; each delivery writes `notified` |
+| `codersforge notify test` | Send a test message to Slack |
 | `codersforge autonomy show [--item ID]` | The project's autonomy level (`supervised`, `gated`, `delegated`, `unattended`) and items held lower. Read-only |
 | `codersforge autonomy set LEVEL [--item ID] [--channel …] [--note …]` | Change the level, or hold one item lower (`inherit` releases it). The orchestrator may only lower; only the operator raises, and only at the desk |
 | `codersforge go <ID> [--to STATE] [--channel …] [--note …]` | Operator only. Let a supervised item make its next move, or only the named one. A supervised move without one is refused and escalated once |
@@ -852,7 +856,7 @@ With `--json`, errors are `{"error": {"code": <int>, "reason": "<word>", "detail
 ## 11. `config.yaml`
 
 ```yaml
-schema: 2
+schema: 3
 project: example-web-app
 autonomy: gated                 # supervised | gated | delegated | unattended
 packs: {}                       # name: version (§12)
@@ -893,6 +897,10 @@ quality:
 publish:                        # was forge: before schema 2; `codersforge migrate` renames it
   kind: none                    # none | github | forgejo
 notify:
+  about: [gate_opened, escalation]  # also budget_stopped, identity_rejected, run_ended
+  slack:
+    webhook_env: null           # name of the environment variable holding the webhook URL
+  quiet_hours: null             # e.g. 22:00-07:00: hold all but urgent notifications
   desk_only: []                 # added to the baseline (§7.2); entries KIND or KIND-severity
 backup:
   recipients: []                # age (age1…) or SSH public keys that can decrypt backups

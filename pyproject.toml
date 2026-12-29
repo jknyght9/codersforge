@@ -27,7 +27,7 @@ classifiers = [
     "Topic :: Software Development",
     "Typing :: Typed",
 ]
-dependencies = ["pyyaml>=6.0", "teaimforge>=0.21,<0.22"]
+dependencies = ["pyyaml>=6.0", "teaimforge[mcp]>=0.22,<0.23"]
 
 [project.optional-dependencies]
 dev = [
@@ -42,6 +42,7 @@ dev = [
 
 [project.scripts]
 codersforge = "codersforge.cli:main"
+codersforge-mcp = "codersforge.mcp:main"
 
 [project.urls]
 Repository = "https://github.com/jknyght9/codersforge"
@@ -81,7 +82,10 @@ addopts = "--cov=codersforge --cov-branch --cov-report=term-missing --cov-fail-u
 [tool.coverage.run]
 source = ["codersforge"]
 branch = true
-omit = ["*/codersforge/__main__.py"]  # exercised through a subprocess in tests
+omit = [
+    "*/codersforge/__main__.py",  # exercised through a subprocess in tests
+    "*/codersforge/mcp.py",  # runs as a stdio server
+]
 
 [tool.bandit]
 exclude_dirs = ["tests"]

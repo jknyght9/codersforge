@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__plugin_codersforge_.*|mcp__codersforge__.*",
+        "hooks": [{ "type": "command", "command": "codersforge hook identity" }]
+      },
+      {
+        "matcher": ".*",
+        "hooks": [{ "type": "command", "command": "codersforge hook lane-guard" }]
+      }
+    ],
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "codersforge hook notify" }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "codersforge hook notify" }] }
+    ],
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "codersforge hook session-end" }] }
+    ]
+  }
+}

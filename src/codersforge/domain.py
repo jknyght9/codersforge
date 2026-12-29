@@ -203,6 +203,18 @@ CONFIG_SCHEMA = MappingProxyType(
         "checks": Field("map", default={}, item=Field("str")),
         "coverage_min_changed_lines": Field("int", default=80, minimum=0),
         "mcp": Field("map", default={}, item=_MCP_SERVER),
+        # Which model each role runs on: `default`, or a role name.
+        "models": Field("map", default={}, item=Field("str")),
+        # Where the team's work is published (DESIGN §14).
+        "publish": Field(
+            "section",
+            children={
+                "kind": Field("enum", default="none", choices=("none", "github", "forgejo")),
+                "repo": Field("str", default=None),
+                "mode": Field("enum", default="push", choices=("push", "push+intake")),
+                "sanitize": Field("str", default="none"),
+            },
+        ),
         "security": Field(
             "section",
             children={
@@ -235,6 +247,16 @@ CONFIG_SCHEMA = MappingProxyType(
                 "max_duplication_pct": Field("int", default=3, minimum=0),
             },
         ),
+    }
+)
+
+#: Codersforge's own limits; they join the ``limits`` section of config.yaml.
+LIMITS = MappingProxyType(
+    {
+        # Developer and checks, per task.
+        "build_attempts": Field("int", default=5, minimum=1),
+        # Passes through VERIFY per item (entry_limits below).
+        "verify_cycles": Field("int", default=3, minimum=1),
     }
 )
 
@@ -271,7 +293,10 @@ DOMAIN = Domain(
     archivers=("presenter",),
     # Each pass through VERIFY is one verify/fix cycle; past limits.verify_cycles the
     # move is refused and escalated (the operator is never refused).
+    limits=LIMITS,
     entry_limits={"VERIFY": "verify_cycles"},
+    # Rulings made on the git host (DESIGN §14).
+    channels=("forge",),
     config_schema=CONFIG_SCHEMA,
     default_config=DEFAULT_CONFIG,
 )

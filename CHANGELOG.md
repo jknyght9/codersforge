@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+**Run `codersforge migrate` once after upgrading** (as the operator): it moves
+`config.yaml` to schema 3, removing `notify.digest` and `notify.adapters`,
+which nothing used. Backups made by earlier releases still restore.
+
+### Changed
+
+- Codersforge now uses teaimforge 0.22. `limits.build_attempts`,
+  `limits.verify_cycles`, `models`, `publish` and the `forge` rulings channel
+  are now Codersforge's own settings rather than the core's; they work as
+  before.
+- A backup's `BACKUP.json` names its team under `team` instead of `forge`.
+
+### Added
+
+- `codersforge-mcp`, an MCP server that offers Codersforge's commands as
+  typed tools. A write needs the signed identity that the `identity` hook adds
+  to the call, so a tool runs as the role Claude Code started, not one the
+  caller claims (CONTRACT §9).
+- The Claude Code plugin wiring: `.claude-plugin/plugin.json`,
+  `hooks/hooks.json` and `.mcp.json`.
+- Notifications: `hook notify` shows what is waiting on the operator at the
+  start of a session and with each prompt, and Slack gets it through the
+  webhook named by `notify.slack.webhook_env` (`notify send`, `notify test`).
+- `hook session-end` removes the session's signing key when a session ends.
+
 ## [0.2.0] - 2026-12-29
 
 **Run `codersforge migrate` once after upgrading** (as the operator): it renames
