@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+**Run `codersforge migrate` once after upgrading** (as the operator): it renames
+the `forge:` section of `config.yaml` to `publish:`. Existing projects keep
+working before you do; an old config is read as the new one.
+
 ### Changed
 
 - Codersforge now uses teaimforge 0.21: autonomy levels and go-aheads, runs
@@ -15,15 +21,6 @@ All notable changes to this project are documented here. The format follows
 - A chore, bug or feature may pass through VERIFY at most
   `limits.verify_cycles` times (default 3); the next attempt is refused and
   escalated to the operator, who can still move it.
-
-## [0.2.0] - 2026-12-03
-
-**Run `codersforge migrate` once after upgrading** (as the operator): it renames
-the `forge:` section of `config.yaml` to `publish:`. Existing projects keep
-working before you do; an old config is read as the new one.
-
-### Changed
-
 - The `forge:` section of `config.yaml` is now `publish:` (config schema 2). It
   says where the team's work is published, not which git host you use.
 - `codersforge archive` keeps a file that is not text (a screenshot attached as
@@ -32,9 +29,8 @@ working before you do; an old config is read as the new one.
   a kept file that is missing or altered.
 - Backups and restores hash and copy files in chunks, so a large file is never
   read whole into memory.
-
 - Codersforge now depends on the [teaimforge](https://pypi.org/project/teaimforge/)
-  package (0.19) instead of carrying a copy of it inside `codersforge._core`.
+  package (0.21) instead of carrying a copy of it inside `codersforge._core`.
   Installing Codersforge installs teaimforge; nothing else changes for users.
 
 ### Added
