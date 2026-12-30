@@ -813,6 +813,7 @@ operator. It is not stable.
 | `codersforge verify` | Validate `config.yaml` and check the event log's hash chain; exit 5 (`chain_broken`) at the first broken link |
 | `codersforge backup [--to DIR] [--recipient KEY…]` | Operator only. Stream `.codersforge/` (git history included; `.lock`, `.index.sqlite` and `*.tmp` left out) through age into `DIR/<project>-<UTC time>.tar.gz.age`, mode 0600, encrypted to each age or SSH public key. `DIR` defaults to `backup.dir`, keys to `backup.recipients`; `DIR` MUST be outside the project. The archive ends with `BACKUP.json` (team, time, event count, last hash, SHA-256 of every file). Writes `backed_up`, which records whether the chain verified. Needs `age` (exit 3, `age_missing`) |
 | `codersforge restore <ARCHIVE> --identity FILE` | Operator only. Refuses if `.codersforge/` exists. Decrypts into a private folder beside it, accepting only regular files under `state/`; checks every file against `BACKUP.json` and the log's hash chain against the recorded last hash (exit 5, `backup_invalid` or `backup_unreadable`); then moves it into place, adds the `.gitignore` entry, and writes `restored` |
+| `codersforge hook charter` | SessionStart and SubagentStart hook entry point: gives every agent the core's charter, then Codersforge's own rules |
 | `codersforge hook identity` | PreToolUse hook entry point: hook input on stdin, Claude Code hook output (or nothing) on stdout (§9) |
 | `codersforge hook lane-guard` | PreToolUse hook entry point that applies the walls to file access (§9.1), and counts tool calls against an open run's budget; denies when it cannot read its input |
 | `codersforge hook notify` | SessionStart and UserPromptSubmit hook entry point: shows what is waiting on the operator (`notify.about`) |
@@ -845,7 +846,7 @@ added to this table when it ships.
 |---|---|
 | 0 | Success |
 | 1 | Usage error |
-| 2 | Refused: invalid transition, lane or wall violation, missing identity, gate not ruled, desk-only from a remote channel |
+| 2 | Refused: invalid transition, lane or wall violation, missing identity, gate not ruled, desk-only from a remote channel, a secret in the record (`secret_in_record`) |
 | 3 | Not found |
 | 4 | Conflict: lock not acquired in time, or concurrent change |
 | 5 | Data error: malformed event log or front-matter |
@@ -899,7 +900,7 @@ quality:
 publish:                        # was forge: before schema 2; `codersforge migrate` renames it
   kind: none                    # none | github | forgejo
 notify:
-  about: [gate_opened, escalation]  # also budget_stopped, identity_rejected, run_ended
+  about: [gate_opened, escalation]  # also budget_stopped, identity_rejected, run_ended, secret_rejected
   slack:
     webhook_env: null           # name of the environment variable holding the webhook URL
   quiet_hours: null             # e.g. 22:00-07:00: hold all but urgent notifications

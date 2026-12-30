@@ -12,7 +12,7 @@ which nothing used. Backups made by earlier releases still restore.
 
 ### Changed
 
-- Codersforge now uses teaimforge 0.22. `limits.build_attempts`,
+- Codersforge now uses teaimforge 0.23. `limits.build_attempts`,
   `limits.verify_cycles`, `models`, `publish` and the `forge` rulings channel
   are now Codersforge's own settings rather than the core's; they work as
   before.
@@ -30,6 +30,12 @@ which nothing used. Backups made by earlier releases still restore.
   start of a session and with each prompt, and Slack gets it through the
   webhook named by `notify.slack.webhook_env` (`notify send`, `notify test`).
 - `hook session-end` removes the session's signing key when a session ends.
+- The charter: `hook charter` starts the session and every subagent with the
+  core's rules, then Codersforge's own (nothing grades its own work, every
+  loop is bounded, merge and release are the operator's, name things in full).
+- An event that would hold a credential (a key, a token, a webhook URL, a JWT)
+  is refused with `secret_in_record` (exit 2) and recorded as
+  `secret_rejected`, which names the kind of secret, never its value.
 
 ## [0.2.0] - 2026-12-29
 

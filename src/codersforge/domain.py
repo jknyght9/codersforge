@@ -250,6 +250,15 @@ CONFIG_SCHEMA = MappingProxyType(
     }
 )
 
+#: Codersforge's rules for its agents, given after the core's charter (DESIGN §2).
+RULES = (
+    "Nothing grades its own work: acceptance tests are written blind to the"
+    " implementation, and verification and security auditing are done by other roles.",
+    "Every loop is bounded: past its limit, stop and escalate to the operator.",
+    "Merge and release are the operator's; no role merges to main, tags or publishes.",
+    "Name things in full: every reference is `ID — title — path`, never a bare ID.",
+)
+
 #: Codersforge's own limits; they join the ``limits`` section of config.yaml.
 LIMITS = MappingProxyType(
     {
@@ -293,6 +302,7 @@ DOMAIN = Domain(
     archivers=("presenter",),
     # Each pass through VERIFY is one verify/fix cycle; past limits.verify_cycles the
     # move is refused and escalated (the operator is never refused).
+    rules=RULES,
     limits=LIMITS,
     entry_limits={"VERIFY": "verify_cycles"},
     # Rulings made on the git host (DESIGN §14).

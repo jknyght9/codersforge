@@ -27,6 +27,10 @@ def test_every_hook_command_is_wired() -> None:
     assert wired == {f"codersforge {name}" for name in command_names() if name.startswith("hook ")}
     identity = next(g for g in hooks["PreToolUse"] if g["hooks"][0]["command"].endswith("identity"))
     assert "mcp__plugin_codersforge_" in identity["matcher"]  # MCP writes need a signature
+    for event in ("SessionStart", "SubagentStart"):  # every agent starts with the charter
+        assert any(
+            h["command"] == "codersforge hook charter" for g in hooks[event] for h in g["hooks"]
+        )
 
 
 def test_the_plugin_runs_this_package() -> None:
@@ -89,3 +93,16 @@ def test_an_mcp_write_runs_as_the_role_the_hook_signed(
     assert tools.call(APP, layout, "codersforge", "new", signed)[0] is False
     ok, doc = tools.call(APP, layout, "codersforge", "new", args)
     assert (ok, doc["error"]["reason"]) == (False, "identity_missing")
+
+
+def test_agents_start_with_codersforges_rules(
+    layout: Layout, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A subagent's context opens with the core's charter, then the team's own rules."""
+    doc = {"session_id": "s1", "hook_event_name": "SubagentStart", "agent_type": "developer"}
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(doc)))
+    assert cli.main(["hook", "charter"]) == 0
+    out, _ = capsys.readouterr()
+    context = json.loads(out)["hookSpecificOutput"]["additionalContext"]
+    assert "Nothing grades its own work" in context
+    assert context.index("goes through `codersforge`") < context.index("Every loop is bounded")

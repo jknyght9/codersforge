@@ -27,7 +27,7 @@ classifiers = [
     "Topic :: Software Development",
     "Typing :: Typed",
 ]
-dependencies = ["pyyaml>=6.0", "teaimforge[mcp]>=0.22,<0.23"]
+dependencies = ["pyyaml>=6.0", "teaimforge[mcp]>=0.23,<0.24"]
 
 [project.optional-dependencies]
 dev = [
