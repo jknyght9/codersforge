@@ -203,7 +203,9 @@ CONFIG_SCHEMA = MappingProxyType(
         "checks": Field("map", default={}, item=Field("str")),
         "coverage_min_changed_lines": Field("int", default=80, minimum=0),
         "mcp": Field("map", default={}, item=_MCP_SERVER),
-        # Which model each role runs on: `default`, or a role name.
+        # Ignored: a role's model is the `model:` line of its agent file. Kept so
+        # configs copied from the 0.1 and 0.2 docs still load; removed by a migration
+        # once a team can version its own config.
         "models": Field("map", default={}, item=Field("str")),
         # Where the team's work is published (DESIGN §14).
         "publish": Field(

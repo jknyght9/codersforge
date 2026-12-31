@@ -183,10 +183,12 @@ desk-only operator ruling: a NIST SP 800-39 risk response, a residual-risk
 acceptance after Auditor re-verification, or an assessment that it is not a
 risk (CONTRACT §7.4). Findings are never parked or abandoned.
 
-**Model per role** is configurable (§13). Suggested defaults: Opus for
-Architect and Verifier; Sonnet for Developer, Test Engineer, Tech Writer,
-Product Analyst, Data Analyst; a small model for Presenter formatting. Roles can
-later point to local models.
+**Model per role** is the `model:` line in the role's agent file (`inherit`,
+`sonnet`, `opus`, `haiku`, `fable` or a full model ID); `config.yaml` cannot
+change it. Suggested defaults: Opus for Architect, Verifier and Security
+Auditor; Sonnet for Developer, Test Engineer, Tech Writer, Product Analyst and
+Data Analyst; a small model for Presenter formatting. Roles can later point to
+local models.
 
 **Context manifests** are part of each agent definition. They make "why did the
 agent do that" answerable: it is whatever it was given.
@@ -1201,10 +1203,6 @@ limits:
   build_attempts: 5
   verify_cycles: 3
   tokens_per_item: 400000
-models:
-  architect: opus
-  verifier: opus
-  default: sonnet
 forge:
   kind: github               # github | forgejo
   repo: example-org/example-web-app

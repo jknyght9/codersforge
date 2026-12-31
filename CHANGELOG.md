@@ -17,6 +17,10 @@ which nothing used. Backups made by earlier releases still restore.
   are now Codersforge's own settings rather than the core's; they work as
   before.
 - A backup's `BACKUP.json` names its team under `team` instead of `forge`.
+- `models` in `config.yaml` is no longer documented: it never chose a model.
+  A role's model is the `model:` line in its agent file. The key is still
+  accepted and ignored, so configs copied from the 0.1 and 0.2 docs keep
+  loading; a later release removes it with `migrate`.
 
 ### Added
 

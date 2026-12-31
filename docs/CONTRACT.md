@@ -878,11 +878,6 @@ escalation:
 signals: {}                     # source: {kind: {becomes: item|escalate|wake, type: bug}}
 schedule:
   every: null                   # e.g. 6h: how often an unattended team wakes
-models:
-  default: sonnet
-  architect: opus
-  verifier: opus
-  security-auditor: opus
 mcp: {}                         # see DESIGN §10A
 messaging:
   pairs_remove: []              # from>to pairs to remove from the matrix (§8.3)

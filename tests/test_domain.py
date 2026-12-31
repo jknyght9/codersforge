@@ -39,7 +39,11 @@ def test_mcp_servers_are_validated() -> None:
 
 
 def test_settings_the_core_dropped_are_codersforges() -> None:
-    """Configs written for 0.1 and 0.2 still load: limits, models and publish are ours."""
+    """Configs written for 0.1 and 0.2 still load: limits, models and publish are ours.
+
+    ``models`` is ignored (an agent file's ``model:`` chooses), but refusing it would
+    break configs copied from the old docs.
+    """
     text = (
         "schema: 3\nproject: app\nlimits:\n  build_attempts: 7\n  verify_cycles: 2\n"
         "models:\n  default: sonnet\n  architect: opus\n"
